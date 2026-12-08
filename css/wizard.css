@@ -1,0 +1,325 @@
+/* Isolated prototype screen: no selectors affect existing game mechanics/UI. */
+#open-wizard-btn[hidden], #review-match-amulets[hidden], #amulet-found-dialog [hidden] { display: none; }
+#wizard-dialog { box-sizing: border-box; width: min(1180px, 96vw); height: min(850px, 94dvh); max-height: 94dvh; overflow: hidden; padding: 16px; color: #e9f2ef; background: #172923; border: 2px solid #a997df; border-radius: 14px; font: inherit; }
+#wizard-dialog::backdrop { background: #000b; }
+#wizard-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+#wizard-dialog h1 { font-size: 1.1rem; }
+#wizard-dialog h2 { font-size: 0.8rem; line-height: 1.7; }
+#wizard-dialog p, #wizard-dialog label, #wizard-dialog small { font-size: 0.62rem; line-height: 1.9; overflow-wrap: anywhere; }
+#wizard-dialog button, #wizard-dialog select, .wizard-admin button, .wizard-admin select, .wizard-admin input { box-sizing: border-box; min-height: 38px; max-width: 100%; padding: 8px; border: 1px solid #8b9e99; border-radius: 6px; color: #eff8f5; background: #294a3e; font: inherit; font-size: 0.6rem; }
+#wizard-dialog button:not(:disabled):hover { background: #3c6959; cursor: pointer; }
+#wizard-dialog button:disabled { opacity: 0.45; cursor: not-allowed; }
+#wizard-fusion { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+#wizard-dialog select { min-width: 0; width: 100%; }
+#wizard-dialog button { white-space: normal; overflow-wrap: anywhere; }
+.wizard-admin { max-width: 270px; max-height: 45vh; overflow-y: auto; font-size: 0.55rem; }
+.wizard-admin label { display: grid; gap: 6px; margin: 8px 0; }
+.wizard-admin summary { cursor: pointer; line-height: 1.8; }
+.wizard-admin button { margin: 4px 0; }
+
+
+/* Shared controls stay above the card without moving it. */
+.player-menu-tools { position: absolute; top: -58px; right: 0; display: flex; gap: 10px; }
+.player-tool-button { position: relative; box-sizing: border-box; width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border: 2px solid #78998d; border-radius: 9px; background: linear-gradient(#365d4d, #20392f); color: #f1dc97; box-shadow: 0 4px 0 #102119; font-family: sans-serif; font-size: 26px; cursor: pointer; }
+.player-tool-button:not(:disabled):hover { filter: brightness(1.2); transform: translateY(-2px); }
+.player-tool-button:not(:disabled):active { transform: translateY(2px); box-shadow: 0 2px 0 #102119; }
+.player-tool-button:disabled { opacity: 0.4; cursor: not-allowed; }
+.player-tool-button[hidden] { display: none; }
+#inventory-dialog { box-sizing: border-box; width: min(634px, 94vw); max-height: 94vh; overflow-y: auto; padding: 18px; border: 2px solid #6f9a82; border-radius: 14px; background: #172923; color: #edf4ed; font: inherit; }
+#inventory-dialog::backdrop { background: #000b; }
+#inventory-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#inventory-dialog h1 { font-size: 1rem; }
+#inventory-dialog h2 { font-size: 0.7rem; margin: 18px 0 12px; }
+#inventory-dialog header button, #inventory-action { padding: 10px 14px; border: 1px solid #76a78b; border-radius: 6px; background: #2d6549; color: #fff; font: inherit; font-size: 0.65rem; cursor: pointer; }
+#inventory-dialog button:not(:disabled):hover { filter: brightness(1.2); }
+#inventory-dialog button:focus-visible { outline: 2px solid #fff5b8; outline-offset: 2px; }
+#inventory-equipment { display: grid; grid-template-columns: repeat(2, minmax(0, 88.8px)); gap: 12px; justify-content: center; margin-bottom: 20px; }
+#inventory-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.inventory-cell { box-sizing: border-box; position: relative; width: 100%; min-width: 0; aspect-ratio: 1; display: grid; place-items: center; padding: 3px; border: 2px solid #3a5148; border-radius: 5px; background: linear-gradient(145deg, #284034, #13231c); color: #ecf3e9; cursor: pointer; }
+.inventory-empty, .inventory-empty-slot { cursor: default; background: #112219; }
+.inventory-empty > .inventory-placeholder, .inventory-empty > img { opacity: 0.15; filter: grayscale(1); }
+.inventory-empty-slot { font-size: 28px; color: #567261; }
+.inventory-cell.quality-small { border-color: #8baba0; }
+.inventory-cell.quality-normal { border-color: #5eaff0; }
+.inventory-cell.quality-legendary { border-color: #e9bc4f; box-shadow: inset 0 0 12px #e9bc4f26; }
+.inventory-cell.inventory-selected { outline: 2px solid #fff4bd; outline-offset: 1px; }
+.inventory-placeholder { font-family: sans-serif; font-size: clamp(16px, 3vw, 30px); line-height: 1; }
+.inventory-cell img { width: 75%; height: 75%; object-fit: contain; image-rendering: pixelated; }
+.inventory-count { position: absolute; right: 3px; bottom: 2px; max-width: 100%; color: white; background: #102017dc; font-size: 0.5rem; line-height: 1.3; overflow-wrap: anywhere; pointer-events: none; }
+.inventory-controls { margin-top: 16px; }
+#inventory-selection { min-height: 68px; margin: 0 0 10px; font-size: 0.6rem; line-height: 1.9; white-space: pre-line; overflow-wrap: anywhere; }
+#inventory-action:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 500px) { #inventory-dialog { padding: 14px; } #inventory-grid { gap: 4px; } .inventory-count { right: 1px; bottom: 1px; font-size: 0.4rem; } }
+
+#summary-overlay .summary-card { position: relative; }
+#review-match-amulets { position: absolute; top: 12px; right: 14px; display: flex; align-items: center; gap: 7px; box-sizing: border-box; min-height: 32px; padding: 6px 9px; border: 1px solid #8b7953; border-radius: 6px; background: #292c2b; color: #d9cba6; font: inherit; font-size: 0.55rem; line-height: 1.5; white-space: nowrap; cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
+#review-match-amulets:hover { background: #363a37; border-color: #b19a68; }
+#review-match-amulets:focus-visible { outline: 2px solid #c3ac78; outline-offset: 2px; }
+#review-match-amulets .match-item-icon { font-family: sans-serif; font-size: 15px; line-height: 1; }
+/* Reserve the same header space with or without loot on narrow screens. */
+@media (max-width: 900px) { #summary-overlay .summary-card { padding-top: 66px; } }
+#amulet-found-dialog { box-sizing: border-box; width: min(510px, 92vw); max-height: 90vh; overflow-y: auto; padding: 30px 24px; border: 2px solid #738d80; border-radius: 16px; background: #16291f; color: #edf4ec; text-align: center; font: inherit; }
+#amulet-found-dialog::backdrop { background: #05090bd9; }
+#amulet-found-dialog h1 { margin: 0 0 12px; font-size: 1rem; line-height: 1.8; }
+#amulet-found-dialog h2 { margin: 12px 0; font-size: 0.9rem; line-height: 1.9; }
+#amulet-found-dialog p { font-size: 0.65rem; line-height: 2; }
+#amulet-found-counter { min-height: 20px; margin: 0 0 12px; color: #a5bcb0; }
+#amulet-reveal-trigger { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; width: 100%; min-height: 280px; padding: 20px; border: 1px solid #a995dd55; border-radius: 12px; background: #182820; color: #f0dcff; font: inherit; font-size: 0.7rem; cursor: pointer; }
+#amulet-reveal-trigger > span { font-family: sans-serif; font-size: 110px; line-height: 1; }
+#amulet-found-image { display: grid; place-items: center; min-height: 150px; }
+#amulet-found-image .inventory-placeholder { font-size: 96px; line-height: 1.2; }
+#amulet-found-image img { width: 120px; height: 120px; object-fit: contain; }
+#amulet-found-quality { color: #a7c7ba; }
+#amulet-found-details[data-quality="normal"] #amulet-found-quality { color: #7ec1fb; }
+#amulet-found-details[data-quality="legendary"] #amulet-found-quality { color: #f3cf75; }
+#amulet-found-description { margin: 16px 0 22px; }
+#amulet-found-ok { min-width: 140px; padding: 12px 20px; border: 1px solid #81a38b; border-radius: 7px; background: #31583e; color: #fff; font: inherit; font-size: 0.75rem; cursor: pointer; }
+#amulet-found-ok:hover { background: #40744f; }
+#amulet-found-dialog.amulet-found-new { border-color: #c5a2f5; background: radial-gradient(ellipse at 50% 38%, #46305a, #192a25 72%); box-shadow: 0 0 35px #bd8af866, 0 0 90px #b489ff33; }
+.amulet-found-new #amulet-reveal-trigger > span { color: #f3e6ff; text-shadow: 0 0 18px #e5bcff, 0 0 42px #aa74ff; animation: amulet-sealed-glow 2.2s ease-in-out infinite; }
+.amulet-found-new.amulet-found-revealed #amulet-found-details { animation: amulet-unseal 0.5s ease-out both; }
+.amulet-found-new #amulet-found-image { filter: drop-shadow(0 0 18px #d4a4ff99); }
+@keyframes amulet-sealed-glow { 50% { transform: scale(1.06); opacity: 0.7; } }
+@keyframes amulet-unseal { from { opacity: 0; transform: translateY(14px) scale(0.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .amulet-found-new #amulet-reveal-trigger > span, .amulet-found-new.amulet-found-revealed #amulet-found-details { animation: none; } }
+
+.competition-summary-card { position: relative; padding-top: 56px; }
+#competition-amulet-bonuses { font-size: .6rem; line-height: 1.7; }
+
+#inventory-grid .inventory-placeholder { font-size: clamp(19.2px, 3.6vw, 36px); }
+
+/* Fixed room viewport; action panels never participate in scene layout. */
+#wizard-dialog[open] { display: grid; grid-template-rows: 60px minmax(0, 1fr) 54px; gap: 10px; }
+#wizard-dialog header { min-width: 0; }
+#wizard-dialog header h1 { margin: 0; flex-shrink: 0; }
+#wizard-wallet { margin: 0; font-variant-numeric: tabular-nums; }
+.wizard-stage { position: relative; min-height: 0; min-width: 0; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: #17121e; }
+#wizard-room { position: relative; width: min(100%, calc((min(850px, 94dvh) - 170px) * 1.7767)); aspect-ratio: 1422 / 800; background: url('../match/wizard/newWizardRoom.png') center / 100% 100% no-repeat; isolation: isolate; }
+#wizard-player, #wizard-dialog .wizard-scene-object { position: absolute; transform: translate(-50%, -100%); transform-origin: bottom center; }
+#wizard-player { aspect-ratio: 160 / 250; z-index: 3; pointer-events: none; transition: left var(--wizard-move) ease-in-out, top var(--wizard-move) ease-in-out; }
+.wizard-player-sprite { position: relative; width: 100%; height: 100%; }
+.wizard-player-part { position: absolute; width: 90%; left: 5%; background: center / contain no-repeat; image-rendering: pixelated; }
+.wizard-player-head { height: 37.6%; top: 4%; z-index: 4; }
+.wizard-player-shirt { height: 32%; top: 34%; z-index: 3; }
+.wizard-player-shorts { height: 16%; top: 58.4%; z-index: 2; }
+.wizard-player-socks { height: 22%; top: 72%; z-index: 1; }
+#wizard-dialog .wizard-scene-object { display: block; width: auto; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; z-index: 2; }
+#wizard-dialog .wizard-scene-object { cursor: pointer; }
+#wizard-dialog .wizard-scene-object:disabled { opacity: 1; cursor: wait; }
+#wizard-dialog .wizard-scene-object img { transition: filter 200ms ease; }
+#wizard-dialog .wizard-scene-object:not(:disabled):hover { background: transparent; }
+#wizard-actor img { filter: drop-shadow(0 0 0 transparent); }
+#wizard-cauldron img { filter: drop-shadow(0 0 0 transparent); }
+#wizard-actor:hover img { filter: drop-shadow(0 0 6px #a76be080); }
+#wizard-cauldron:hover img { filter: drop-shadow(0 0 6px #72cb6380); }
+#wizard-dialog .wizard-scene-object:focus-visible { outline: 2px solid #efd59a; outline-offset: 4px; }
+.wizard-scene-object img { display: block; width: auto; height: 100%; max-width: none; object-fit: contain; image-rendering: pixelated; }
+.wizard-action-panel { box-sizing: border-box; position: absolute; top: 12px; left: 12px; width: min(390px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; scrollbar-gutter: stable; z-index: 5; padding: 12px 16px; border: 1px solid #ad96d5; border-radius: 9px; background: #18251af2; box-shadow: 0 6px 20px #0008; }
+#wizard-dialog [hidden] { display: none; }
+#wizard-dialog .wizard-action-panel h2 { padding-right: 26px; margin: 0 0 10px; }
+#wizard-dialog .wizard-panel-close { position: absolute; top: 5px; right: 5px; min-height: 26px; padding: 3px 7px; }
+.wizard-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#wizard-dialog .wizard-actions button { box-shadow: 0 3px 0 #101b16; }
+#wizard-dialog .wizard-actions button[aria-pressed="true"] { border-color: #dfbe72; background: #43553b; }
+@media (max-width: 600px) {
+  #wizard-dialog { padding: 10px; }
+  #wizard-dialog[open] { grid-template-rows: 84px minmax(0, 1fr) 68px; gap: 8px; }
+  #wizard-dialog header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+  #wizard-dialog header h1 { font-size: .8rem; }
+  #wizard-wallet { grid-row: 2; grid-column: 1 / -1; font-size: .5rem; }
+  #wizard-room { width: min(100%, calc((min(850px, 94dvh) - 192px) * 1.7767)); align-self: start; }
+  .wizard-action-panel { top: auto; bottom: 8px; max-height: min(250px, 53%); }
+  .wizard-actions { gap: 6px; }
+  #wizard-dialog .wizard-actions button { font-size: .48rem; padding: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { #wizard-player { transition: none; } }
+
+#wizard-dialog .wizard-bottle { position: absolute; width: auto; transform: translate(-50%, -100%); object-fit: contain; pointer-events: none; }
+#wizard-mortar img { filter: drop-shadow(0 0 0 transparent); }
+#wizard-mortar:hover img { filter: drop-shadow(0 0 6px #c9c77680); }
+
+#wizard-room { container-type: inline-size; }
+.wizard-flying-gem, .wizard-magic-particle, .wizard-essence-message { position: absolute; z-index: 8; pointer-events: none; }
+.wizard-flying-gem { font-family: sans-serif; line-height: 1; opacity: 0; filter: drop-shadow(0 0 3px #70c9ff88); }
+.wizard-magic-particle { background: #99dcff; box-shadow: 0 0 4px #71c9ff; }
+.wizard-essence-message { color: #b9e9ff; font-size: clamp(6px, 1cqw, 12px); white-space: nowrap; text-shadow: 1px 1px #142a45; }
+
+.wizard-smelting-amulet, .wizard-smelting-bottle, .wizard-smelting-stream, .wizard-smelting-particle, .wizard-smelting-flash { position: absolute; z-index: 8; pointer-events: none; }
+.wizard-smelting-amulet { aspect-ratio: 1; display: grid; place-items: center; transform: translate(-50%,-100%); filter: drop-shadow(0 0 5px var(--smelting-color)); }
+.wizard-smelting-amulet img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.wizard-smelting-amulet .inventory-placeholder { font-size: 4cqw; }
+.wizard-smelting-result .inventory-placeholder { font-size: 6cqw; }
+.wizard-smelting-bottle { width: auto; object-fit: contain; transform: translate(-50%,-100%); transform-origin: 50% 85%; image-rendering: pixelated; }
+.wizard-smelting-stream { background: #91ddff; box-shadow: 0 0 5px #55bfff; border-radius: 50%; transform-origin: top center; }
+.wizard-smelting-particle { background: var(--smelting-color); box-shadow: 0 0 5px var(--smelting-color); }
+.wizard-smelting-flash { aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff9, var(--smelting-color), transparent 70%); }
+
+/* Scale only configured catalog/equipment images, within the available cell area. */
+.inventory-cell img.amulet-scaled-image { position: absolute; left: 50%; top: calc(50% - 6px); transform: translate(-50%, -50%); width: min(100%, calc(75% * var(--amulet-image-scale))); height: min(calc(100% - 12px), calc(75% * var(--amulet-image-scale))); max-width: 100%; max-height: calc(100% - 12px); margin-bottom: 0; object-fit: contain; }
+.inventory-count { z-index: 1; }
+
+.inventory-cell img.amulet-scaled-image[data-amulet-type="trickster"] { top: calc(50% - 2px); }
+
+#amulet-tooltip { --amulet-quality-color: #9baba4; position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: max-content; max-width: min(310px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; padding: 12px 14px; border: 1px solid var(--amulet-quality-color); border-radius: 7px; background: #101a16; color: #edf4e9; font: inherit; font-size: .58rem; line-height: 1.8; overflow-wrap: anywhere; pointer-events: none; box-shadow: 0 4px 14px #0008; }
+#amulet-tooltip[hidden] { display: none; }
+#amulet-tooltip[data-quality="normal"] { --amulet-quality-color: #5eaff0; }
+#amulet-tooltip[data-quality="legendary"] { --amulet-quality-color: #e9bc4f; }
+.amulet-tooltip-name { margin-bottom: 3px; }
+.amulet-tooltip-quality { color: var(--amulet-quality-color); font-size: .52rem; margin-bottom: 8px; }
+.amulet-tooltip-bonuses { color: #a5d6ab; white-space: pre-line; }
+#amulet-found-description { white-space: pre-line; color: #a5d6ab; }
+
+#open-wizard-btn.wizard-unvisited { border-color: #d6b9ff; box-shadow: 0 0 14px #b38ce777; }
+.wizard-feature-locked { visibility: hidden; pointer-events: none; }
+#wizard-story-dialog { box-sizing: border-box; position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: #edf4e9; font: inherit; overflow: hidden; opacity: 1; transition: opacity 300ms ease; }
+#wizard-story-dialog::backdrop { background: #000b; }
+#wizard-story-dialog.wizard-story-leaving { opacity: 0; }
+.wizard-story-character { position: absolute; right: 4%; bottom: 8%; width: min(47vw, 540px); height: 82%; overflow: hidden; transition: width 400ms ease, height 400ms ease, right 400ms ease, bottom 400ms ease; pointer-events: none; }
+#wizard-story-image { width: 100%; height: 100%; object-fit: contain; object-position: bottom; image-rendering: pixelated; }
+.wizard-story-portrait .wizard-story-character { right: 23%; bottom: 15%; width: 54vw; height: 75%; }
+.wizard-story-portrait #wizard-story-image { position: absolute; width: 200%; height: auto; max-width: none; left: -43%; top: -7%; }
+.wizard-story-dialogue { box-sizing: border-box; position: absolute; left: 50%; transform: translateX(-50%); bottom: 6%; width: min(800px, 76vw); height: min(360px, 68dvh); padding: 22px; border: 2px solid #b197db; border-radius: 12px; background: #14221b; box-shadow: 0 8px 24px #0009; display: grid; grid-template-rows: 32px minmax(0, 1fr) 40px; gap: 12px; opacity: 0; transition: opacity 200ms; }
+.wizard-story-ready .wizard-story-dialogue { opacity: 1; }
+.wizard-story-dialogue h2 { margin: 0; font-size: 1.2rem; color: #e2caff; }
+#wizard-story-text { margin: 0; font-size: .9rem; line-height: 1.9; white-space: pre-line; overflow-y: auto; scrollbar-gutter: stable; }
+#wizard-story-next { font: inherit; font-size: .55rem; color: #d9c6ef; border: 1px solid #7c6a93; border-radius: 6px; background: #293c32; cursor: pointer; }
+.wizard-story-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, #d4c4ff88, #8962bd44 40%, transparent 75%); }
+.wizard-story-introduction .wizard-story-flash { display: none; }
+.wizard-story-introduction:not(.wizard-story-ready) .wizard-story-character { transition: none; animation: wizard-face-from-shadow var(--wizard-face-duration, 500ms) linear both; }
+.wizard-story-introduction.wizard-story-ready .wizard-story-character { transition: none; animation: wizard-dialogue-appear var(--wizard-dialogue-duration, 200ms) ease-out both; }
+@keyframes wizard-face-from-shadow {
+  0% { opacity: 0; filter: brightness(0) blur(6px); }
+  35% { opacity: 1; filter: brightness(.8) blur(0); }
+  65% { opacity: 1; filter: brightness(1) blur(0); }
+  100% { opacity: 0; filter: brightness(0) blur(3px); }
+}
+@keyframes wizard-dialogue-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wizard-story-flash { 15% { opacity: .8; } 100% { opacity: 0; } }
+@media (max-width: 700px) {
+ .wizard-story-character { right: 2%; bottom: 38%; width: 70vw; height: 58%; }
+ .wizard-story-portrait .wizard-story-character { right: 5%; width: 90vw; bottom: 25%; height: 65%; }
+ .wizard-story-dialogue { left: 50%; bottom: 3%; width: 92%; height: min(350px, 48dvh); padding: 16px; grid-template-rows: 32px minmax(0,1fr) 38px; gap: 8px; }
+ #wizard-story-text { font-size: .9rem; line-height: 1.8; }
+}
+@media (prefers-reduced-motion: reduce) { .wizard-story-character, #wizard-story-dialog { transition: none; } .wizard-story-introduction .wizard-story-flash { animation: none; } }
+
+@media (prefers-reduced-motion: reduce) { .wizard-story-introduction .wizard-story-character { animation: none; } }
+
+#wizard-wallet { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; }
+.wizard-wallet-essence { display: inline-flex; align-items: center; gap: 6px; }
+.wizard-wallet-essence img { width: 22px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+#wizard-story-gift[hidden] { display: none; }
+#wizard-story-gift { display: flex; align-items: center; justify-content: center; gap: 16px; color: #d4c0fa; font-size: .65rem; }
+#wizard-story-gift > div { display: flex; gap: 10px; height: 64px; }
+#wizard-story-gift img { width: 44px; height: 64px; object-fit: contain; image-rendering: pixelated; }
+.wizard-story-with-gift .wizard-story-dialogue { height: min(450px, 80dvh); grid-template-rows: 32px minmax(0, 1fr) 64px 40px; }
+#wizard-dialog .wizard-smelting-panel { inset: 12px; width: auto; height: auto; max-height: none; padding: 14px; display: grid; grid-template-rows: 30px minmax(0,1fr); gap: 12px; overflow: hidden; }
+#wizard-dialog .wizard-smelting-panel[hidden] { display: none; }
+.wizard-smelting-columns { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; min-height: 0; }
+.wizard-smelting-columns > section { min-width: 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-right: 4px; }
+#wizard-dialog .wizard-smelting-columns h3 { margin: 0 0 12px; font-size: .65rem; color: #d7c295; }
+#wizard-dialog .wizard-smelting-hint { font-size: .5rem; color: #a4b9ac; margin: 10px 0; }
+#wizard-smelting-equipment { display: grid; grid-template-columns: repeat(2, 72px); justify-content: center; gap: 12px; }
+#wizard-smelting-inventory { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 5px; }
+#wizard-dialog #wizard-smelting-inventory .inventory-cell, #wizard-dialog #wizard-smelting-equipment .inventory-cell { min-height: 0; padding: 3px; border-width: 2px; background: linear-gradient(145deg, #284034, #13231c); }
+#wizard-dialog #wizard-smelting-inventory .inventory-cell:disabled { opacity: 1; }
+#wizard-dialog #wizard-smelting-inventory .inventory-empty img { opacity: .15; }
+#wizard-dialog #wizard-smelting-equipment .inventory-empty-slot { color: #567261; }
+#wizard-dialog #wizard-fusion { display: flex; flex-direction: column; gap: 12px; }
+#wizard-smelting-recipe-slots { display: flex; align-items: flex-start; justify-content: center; gap: 8px; padding-top: 10px; }
+#wizard-smelting-amulet-slots { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+#wizard-dialog .wizard-recipe-slot { position: relative; display: grid; place-items: center; box-sizing: border-box; width: clamp(40px, 4.3vw, 62px); height: clamp(40px, 4.3vw, 62px); min-height: 0; padding: 4px; border: 2px solid #61796a; border-radius: 7px; background: #102019; overflow: hidden; }
+#wizard-dialog .wizard-recipe-slot.quality-small { border-color: #8baba0; }
+#wizard-dialog .wizard-recipe-slot.quality-normal { border-color: #5eaff0; }
+#wizard-dialog .wizard-recipe-slot.quality-legendary { border-color: #e9bc4f; }
+.wizard-recipe-slot img { width: 85%; height: 85%; object-fit: contain; image-rendering: pixelated; }
+.wizard-recipe-slot img.amulet-scaled-image { transform: scale(var(--amulet-image-scale)); }
+.wizard-amulet-silhouette::before, .wizard-bottle-silhouette::before { content: ''; position: absolute; inset: 16%; background: center / contain no-repeat; opacity: .3; }
+.wizard-amulet-silhouette::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 50'%3E%3Cpath d='M13 23C-1-5 41-5 27 23M20 22L32 35 20 48 8 35Z' fill='none' stroke='%23a5b6ad' stroke-width='3'/%3E%3C/svg%3E"); }
+.wizard-bottle-silhouette::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 50'%3E%3Cpath d='M14 3H26V18C44 30 41 47 20 47S-4 30 14 18ZM12 3H28V9H12Z' fill='none' stroke='%23a5b6ad' stroke-width='3'/%3E%3C/svg%3E"); }
+.wizard-smelting-plus { align-self: center; color: #bfcabf; }
+#wizard-smelting-essence-slot { text-align: center; flex-shrink: 0; }
+#wizard-smelting-essence-slot small { display: block; font-size: .45rem; margin-top: 6px; }
+#wizard-smelting-essence-slot .wizard-resource-missing { color: #e7a6a0; }
+#wizard-smelting-selected { min-height: 70px; white-space: pre-line; color: #ddcf9c; }
+#wizard-fusion-recipe { min-height: 48px; color: #a4b9ac; }
+#wizard-fusion > #wizard-fuse { margin-top: auto; }
+@media (max-width: 700px) {
+ #wizard-dialog .wizard-smelting-panel { inset: 6px; padding: 10px; gap: 6px; }
+ .wizard-smelting-columns { grid-template-columns: minmax(0,1fr); gap: 16px; overflow-y: auto; scrollbar-gutter: stable; }
+ .wizard-smelting-columns > section { overflow: visible; min-height: auto; }
+ #wizard-smelting-equipment { grid-template-columns: repeat(2, 58px); }
+ #wizard-dialog .wizard-recipe-slot { width: 44px; height: 44px; }
+ #wizard-smelting-selected { min-height: 45px; }
+ #wizard-fusion-recipe { min-height: 36px; }
+ .wizard-story-with-gift .wizard-story-dialogue { height: min(480px, 68dvh); grid-template-rows: 32px minmax(0,1fr) 64px 38px; }
+}
+
+/* Keep the room backpack compact enough to show all five rows on desktop. */
+#wizard-smelting-inventory { width: min(100%, 420px); margin-inline: auto; }
+#wizard-smelting-equipment { grid-template-columns: repeat(2, 64px); }
+#wizard-dialog .wizard-smelting-backpack h3 { margin-bottom: 8px; }
+#wizard-dialog .wizard-smelting-backpack .wizard-smelting-hint { margin: 8px 0; font-size: .45rem; line-height: 1.7; }
+#wizard-dialog .wizard-drop-target { outline: 2px solid #ead7a1; outline-offset: -2px; }
+@media (min-width: 701px) and (max-height: 800px) { #wizard-smelting-inventory { width: min(100%, 350px); } }
+@media (max-width: 700px) { #wizard-smelting-inventory { width: 100%; } #wizard-smelting-equipment { grid-template-columns: repeat(2, 58px); } }
+
+.wizard-essence-exchanges { display: grid; gap: 10px; }
+
+.wizard-actions { grid-template-columns: repeat(4, minmax(0,1fr)); }
+#wizard-rebirth-effect { box-sizing: border-box; position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; font: inherit; }
+#wizard-rebirth-effect::backdrop { background: transparent; }
+#wizard-rebirth-light { position: absolute; inset: 0; background: #fffdf5; opacity: 0; }
+#wizard-rebirth-complete { position: absolute; top: 42%; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: min(700px, 90vw); padding: 20px; text-align: center; color: #f4df94; background: #162019ed; border: 1px solid #d6bc73; border-radius: 9px; font-size: clamp(.7rem, 2vw, 1.2rem); line-height: 1.8; }
+#wizard-rebirth-complete[hidden] { display: none; }
+.wizard-rebirth-particle { position: absolute; width: 4px; height: 4px; z-index: 9; pointer-events: none; background: #ffe5a3; box-shadow: 0 0 7px #ffc85f; }
+#prestige-reset-notice { font-size: .65rem; line-height: 1.8; color: #ebcf8d; }
+
+#prestige-reset-notice { box-sizing: border-box; height: 44px; margin: 0; padding: 6px 12px; text-align: center; overflow-y: auto; scrollbar-gutter: stable; }
+
+.inventory-cell.quality-unique { border-color: #bb8fe5; }
+#amulet-tooltip[data-quality="unique"] { --amulet-quality-color: #bb8fe5; }
+#amulet-found-details[data-quality="unique"] #amulet-found-quality { color: #bb8fe5; }
+#wizard-dialog .wizard-hex-panel { width: min(760px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; scrollbar-gutter: stable; }
+#wizard-hex-ingredients { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; margin: 12px 0; }
+.wizard-hex-ingredient { min-width: 0; text-align: center; padding: 5px; border: 1px solid #799787; border-radius: 5px; }
+.wizard-hex-ingredient > div { height: 48px; display: grid; place-items: center; }
+.wizard-hex-ingredient img { display: block; width: 48px; height: 48px; max-width: 100%; max-height: 48px; object-fit: contain; image-rendering: pixelated; }
+.wizard-hex-ingredient span, .wizard-hex-ingredient small { display: block; font-size: .45rem !important; line-height: 1.6 !important; }
+.wizard-hex-ingredient.hex-missing { opacity: .5; }
+#wizard-create-hex { width: 100%; }
+.wizard-actions { grid-template-columns: repeat(5,minmax(0,1fr)); }
+@media (max-width: 600px) {
+  #wizard-dialog[open] { grid-template-rows: 84px minmax(0, 1fr) 88px; }
+  #wizard-hex-ingredients { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .wizard-actions { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .wizard-actions button { min-width: 0; padding: 5px 3px; font-size: .42rem !important; }
+}
+
+/* All 36 cells share the same quiet silhouette; only owned stacks show an item. */
+.inventory-cell::before { content: ''; position: absolute; inset: 15%; background: var(--inventory-slot-image) center / contain no-repeat; opacity: .12; filter: grayscale(1); pointer-events: none; }
+.inventory-cell > img, .inventory-cell > .inventory-placeholder { position: relative; z-index: 1; }
+.inventory-count { z-index: 2; }
+.wizard-amulet-silhouette::before { background-image: var(--inventory-slot-image); opacity: .16; filter: grayscale(1); }
+/* Keep header, equipment and controls fixed while the 6×6 grid scrolls inside. */
+#inventory-dialog { height: min(1000px, 94dvh); overflow: hidden; }
+#inventory-dialog[open] { display: grid; grid-template-rows: 42px 20px 89px minmax(0,1fr) 138px; gap: 10px; }
+#inventory-dialog h1, #inventory-dialog h2 { margin: 0; }
+#inventory-equipment { margin: 0; }
+#inventory-grid { align-content: start; overflow-y: auto; scrollbar-gutter: stable; padding: 2px; }
+.inventory-controls { min-height: 0; margin: 0; display: grid; grid-template-rows: minmax(0,1fr) 38px; gap: 6px; }
+#inventory-selection { min-height: 0; margin: 0; overflow-y: auto; scrollbar-gutter: stable; }
+@media (max-width: 500px) { #inventory-dialog[open] { grid-template-rows: 38px 18px 78px minmax(0,1fr) 116px; gap: 8px; } #inventory-equipment { grid-template-columns: repeat(2,78px); } }
+
+.story-dialogue-controls { min-height: 0; height: 100%; }
+#wizard-story-next { width: 100%; height: 100%; }
+#wizard-story-choices { display: flex; height: 100%; gap: 12px; }
+#wizard-story-choices[hidden], #wizard-story-next[hidden] { display: none; }
+#wizard-story-choices button { flex: 1; min-width: 0; font: inherit; font-size: .65rem; border: 1px solid #a798bc; border-radius: 6px; background: #293c32; color: #e8def5; cursor: pointer; }
+#wizard-story-choices button:hover { background: #3a5546; }
+.story-bubble { position: fixed; z-index: 20; box-sizing: border-box; width: min(320px,calc(100vw - 16px)); max-height: 170px; overflow: hidden; padding: 12px; border: 1px solid #baa1d5; border-radius: 8px; background: #15241df5; color: #eee8f5; box-shadow: 0 4px 14px #0008; font: inherit; font-size: .58rem; line-height: 1.8; pointer-events: none; }
+.story-tutorial-highlight { outline: 3px solid #ffe39a; outline-offset: -3px; box-shadow: inset 0 0 20px #ffe39a66; }
+#hydrometcenter-dialog #hydrometcenter-presenter-button { position: relative; z-index: 1; align-self: flex-end; width: 43%; height: 244px; flex-shrink: 0; padding: 0; border: 0; background: transparent; box-shadow: none; transform: none; filter: none; pointer-events: auto; cursor: pointer; }
+#hydrometcenter-dialog #hydrometcenter-presenter-button:hover { background: transparent; box-shadow: none; }
+#hydrometcenter-dialog #hydrometcenter-presenter-button .hydrometcenter-presenter-image { width: 100%; height: 100%; transition: filter 200ms; }
+#hydrometcenter-dialog #hydrometcenter-presenter-button:hover img { filter: drop-shadow(0 0 5px #9ee1bd88); }

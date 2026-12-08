@@ -1,0 +1,90 @@
+<!doctype html><meta charset="utf-8"><base href="../"><title>Player movement regression</title>
+<link rel="stylesheet" href="css/game.css"><link rel="stylesheet" href="css/player-movement.css">
+<style>body{display:block;overflow:auto;padding:16px;background:#102019;color:#fff;font-family:monospace}h1{font-size:20px}#fixture{transform-origin:top left;margin:0}#game-screen{position:relative;display:block;margin:0;background:#234b32}#viewport{overflow:hidden;max-width:100%}#report{white-space:pre-wrap;font:14px monospace;max-height:180px;overflow:auto}button{margin:8px}#ball,.extra-ball{animation:none;margin:0;position:absolute;transform:none;width:90px}#ball{left:60%;top:38%}.extra-ball{left:15%;top:52%}</style>
+<h1>Player movement browser checks</h1><button onclick="runChecks()">Run desktop + narrow checks</button><button onclick="demo()">Replay movement</button><button onclick="demoFoot()">Preview repeated foot kick</button><button onclick="demoVolley()">Preview volley kick</button><button onclick="demoHeader(false)">Side header</button><button onclick="demoHeader(true)">Mario header</button><button onclick="holdHeader(false)">Hold side contact</button><button onclick="holdHeader(true)">Hold Mario contact</button><pre id="report">Ready</pre>
+<div id="viewport"><div id="fixture"><div id="game-screen" class="active">
+<div class="player-container" style="left:32%;top:73%"><div class="player-part p-socks" style="background-image:url(players/socks_white.png)"></div><div class="player-part p-shorts" style="background-image:url(players/shorts_white.png)"></div><div class="player-part p-shirt" style="background-image:url(players/shirt_white.png)"></div><div class="player-part p-head" style="background-image:url(players/head1.png)"></div></div>
+<img id="ball" src="match/ball.png"><img class="extra-ball" src="match/ball.png"></div></div></div>
+<script>let currentMode='normal';</script><script src="js/player-movement.js"></script>
+<script>
+const field=document.getElementById('game-screen'),hero=field.querySelector('.player-container'),ball=document.getElementById('ball'),extra=field.querySelector('.extra-ball'),report=document.getElementById('report');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function width(w){document.getElementById('viewport').style.width=w+'px';document.getElementById('viewport').style.height=(700*w/1200)+'px';document.getElementById('fixture').style.transform=`scale(${w/1200})`;}
+let footDemo;
+function holdHeader(jump){
+ clearInterval(footDemo);resetPlayerMovement();ball.style.top=jump?'24%':'38%';showPlayerBallMovement(ball);
+ clearTimeout(playerMovementState.timer);clearTimeout(playerMovementState.poseTimer);
+ for(const a of playerMovementState.kickAnimations){a.pause();a.currentTime=(jump?PLAYER_MOVEMENT.jumpHeaderMs*PLAYER_MOVEMENT.jumpPeakFraction:PLAYER_MOVEMENT.headerKickMs*.3);}
+}
+function demoHeader(jump){clearInterval(footDemo);ball.style.top=jump?"24%":"38%";showPlayerBallMovement(ball);footDemo=setInterval(()=>showPlayerBallMovement(ball),550);setTimeout(()=>clearInterval(footDemo),5000);}
+function demoVolley(){clearInterval(footDemo);extra.style.top="52%";showPlayerBallMovement(extra);footDemo=setInterval(()=>showPlayerBallMovement(extra),240);setTimeout(()=>clearInterval(footDemo),5000);}
+function demoFoot(){clearInterval(footDemo);ball.style.top="66%";showPlayerBallMovement(ball);footDemo=setInterval(()=>showPlayerBallMovement(ball),200);setTimeout(()=>clearInterval(footDemo),5000);}
+function demo(){showPlayerBallMovement(ball);setTimeout(()=>showPlayerBallMovement(extra),350);}
+async function runChecks(){
+ let lines=[],failed=0;const check=(v,s)=>{lines.push((v?'PASS ':'FAIL ')+s);if(!v)failed++;report.textContent=lines.join('\n')};
+ for(const w of [1200,390]){
+  resetPlayerMovement();ball.style.left='60%';ball.style.top='38%';extra.style.left='15%';width(w);await wait(30);let original=hero.style.cssText;
+  const rect=field.getBoundingClientRect();showPlayerBallMovement(ball);
+  check(hero.classList.contains('moving-field-player'),w+' main ball moves immediately');
+  check(field.querySelectorAll('.player-movement-trail').length===4,w+' four silhouette parts cloned');
+  check([...field.querySelectorAll('.player-movement-trail')].every(x=>getComputedStyle(x).pointerEvents==='none'&&x.querySelectorAll('.player-part').length===4),w+' trails retain appearance, clicks pass through');
+  let first=hero.style.top;await wait(280);check(parseFloat(hero.style.top)>parseFloat(first),w+' player lands below contact');
+  let old=hero.style.left;showPlayerBallMovement(extra);check(hero.style.left!==old,w+' extra ball changes destination');
+  for(let i=0;i<30;i++)showPlayerBallMovement(i%2?ball:extra);
+  check(field.querySelectorAll('.player-movement-trail').length<=PLAYER_MOVEMENT.maxTrails,w+' fast hits bound shadow count');
+  const destination=hero.style.left;await wait(280);check(hero.style.left===destination,w+' no old destination replay');
+  check(field.querySelectorAll('.player-movement-trail').length===0,w+' trails cleaned after expiry');
+  const after=field.getBoundingClientRect();check(rect.width===after.width&&rect.height===after.height,w+' field layout unchanged');
+  ball.style.top='66%';showPlayerBallMovement(ball);
+  check(hero.dataset.strikeType==='foot',w+' low ball selects foot strike');
+  check(!!hero.querySelector('.player-kick-leg'),w+' existing leg layer used for foot kick');
+  check(Math.abs(parseFloat(hero.style.top)-PLAYER_MOVEMENT.groundY*100)<0.01,w+' foot strike stays on ground');
+  const leg=hero.querySelector('.player-kick-leg');showPlayerBallMovement(extra);
+  check(!leg.isConnected,w+' next elevated strike cancels old kick');
+  check(hero.dataset.strikeType==='volley'&&!!hero.querySelector('.player-kick-leg'),w+' medium ball starts volley');
+  check(hero.querySelector('.player-strike-upper')?.querySelectorAll('.player-part').length===3,w+' head torso and shorts lean together');
+  const volleyLeg=hero.querySelector('.player-kick-leg');showPlayerBallMovement(ball);
+  check(!volleyLeg.isConnected&&!hero.querySelector('.player-strike-upper'),w+' next foot strike interrupts volley and restores body');
+  ball.style.top='38%';await wait(280);
+  check(!hero.querySelector('.player-kick-leg')&&!hero.querySelector('.player-strike-upper'),w+' completed kick leaves no extra parts');
+  resetPlayerMovement();check(hero.style.cssText===original,w+' reset restores original pose');
+  currentMode='competition';showPlayerBallMovement(ball);check(!hero.classList.contains('moving-field-player'),w+' Competition excluded');currentMode='normal';
+  const pig=document.createElement('img');pig.id='piggy';pig.src='match/ball.png';
+  Object.assign(pig.style,{position:'absolute',left:'70%',top:'45%',width:'100px',height:'100px',display:'block'});field.appendChild(pig);
+  showPlayerBallMovement(pig);check(hero.dataset.strikeType==='volley',w+' piggy uses its own row and moves player');
+  pig.style.top='30%';showPlayerBallMovement(pig);check(hero.dataset.strikeType==='head',w+' high piggy starts side header');
+  resetPlayerMovement();pig.remove();
+  ball.style.top='38%';showPlayerBallMovement(ball);
+  check(hero.dataset.strikeType==='head'&&hero.querySelector('.player-strike-upper')?.children.length===3,w+' side header leans upper body');
+  check(!hero.querySelector('.player-kick-leg'),w+' side header does not kick');
+  await wait(280);check(!hero.querySelector('.player-strike-upper'),w+' side header cleans body parts');
+  ball.style.top='24%';showPlayerBallMovement(ball);
+  check(hero.dataset.strikeType==='jump-header',w+' top row starts Mario header');
+  const br=ball.getBoundingClientRect(),fr=field.getBoundingClientRect();
+  const expectedX=(br.left+br.width/2-fr.left)/fr.width*100;
+  check(Math.abs(parseFloat(hero.style.left)-expectedX)<0.1,w+' jumper is directly below ball');
+  const jumpBody=hero.querySelector('.player-strike-upper');
+  check(jumpBody?.children.length===4,w+' jumping moves all four parts together');
+  const motion=playerMovementState.kickAnimations[0];
+  check(matchMedia('(prefers-reduced-motion: reduce)').matches||motion?.effect.getKeyframes()[0].transform==='translateY(28px)',w+' jump rises from below');
+  showPlayerBallMovement(extra);check(!jumpBody.isConnected&&hero.dataset.strikeType==='volley',w+' volley immediately interrupts jump');
+  resetPlayerMovement();ball.style.top='38%';
+  hero.style.left='25%';ball.style.left='70%';showPlayerBallMovement(ball);
+  check(playerMovementState.facing===1&&hero.style.transform.includes('scaleX(1)'),w+' target right faces right');
+  extra.style.left='20%';showPlayerBallMovement(extra);
+  check(playerMovementState.facing===-1&&hero.style.transform.includes('scaleX(-1)'),w+' next target left mirrors entire pose');
+  ball.style.left=(parseFloat(hero.style.left)-45/field.clientWidth*100)+'%';showPlayerBallMovement(ball);
+  check(playerMovementState.facing===-1,w+' same vertical keeps previous facing');
+  hero.style.left='5%';ball.style.left='5%';showPlayerBallMovement(ball);
+  check(playerMovementState.facing===-1,w+' left edge uses available right side');
+  hero.style.left='95%';ball.style.left='90%';showPlayerBallMovement(ball);
+  check(playerMovementState.facing===1,w+' right edge uses available left side');
+  ball.style.left='60%';ball.style.top='24%';showPlayerBallMovement(ball);
+  const targetRect=ball.getBoundingClientRect(),fieldRect=field.getBoundingClientRect();
+  check(Math.abs(parseFloat(hero.style.left)-(targetRect.left+targetRect.width/2-fieldRect.left)/fieldRect.width*100)<0.1,w+' Mario stays centered after switching sides');
+  resetPlayerMovement();hero.style.cssText=original;ball.style.top='38%';
+ }
+ width(Math.min(1200,innerWidth-32));report.textContent+='\n'+(failed?'FAILED '+failed:'ALL '+lines.length+' CHECKS PASSED');
+}
+runChecks();
+</script>

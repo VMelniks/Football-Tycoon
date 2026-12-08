@@ -84,7 +84,7 @@ function startPitbullAnimation() {
 }
 
 function getCompetitionPlayerScore() {
-  const raw = sClick + sFriend + sFooty;
+  const raw = sClick + sFriend + sFooty + sFinishingXP;
   return Math.max(0, raw - (sCompetitionDrain || 0));
 }
 
@@ -220,6 +220,7 @@ function openCompetitionMenu() {
   `;
 
   overlay.style.display = "flex";
+  if (typeof markSectionVisited === "function") markSectionVisited("competition");
 }
 
 function selectCompetitionOpponent(key, event) {
@@ -243,6 +244,7 @@ function closeCompetitionMenu(event) {
   if (!overlay) return;
 
   overlay.style.display = "none";
+  if (typeof scheduleWizardStory === "function") scheduleWizardStory();
 }
 
 function startSelectedCompetition(event) {
@@ -269,6 +271,18 @@ function startSelectedCompetition(event) {
   startGame("competition");
 }
 
+function getCompetitionEnemyPower(enemy) {
+  const reduction = typeof getActiveAmuletBonuses === "function"
+    ? getActiveAmuletBonuses("competition").enemyPowerReduction || 0 : 0;
+  return Math.max(0, enemy.stats.power - reduction);
+}
+function getGoatInitialPower(enemy) {
+  const configured = enemy.special?.initialPower ?? enemy.stats.power;
+  const power = Number.isFinite(configured) && configured >= 0 ? configured : 1;
+  const reduction = typeof getActiveAmuletBonuses === "function"
+    ? getActiveAmuletBonuses("competition").enemyPowerReduction || 0 : 0;
+  return Math.max(0, power - reduction);
+}
 function startCompetitionEnemy() {
   stopCompetitionEnemy();
 
@@ -283,17 +297,23 @@ function startCompetitionEnemy() {
   competitionState.enemyScore = 0;
   competitionState.enemyRushActive = false;
   competitionState.enemyBerserkActive = false;
+  competitionState.goatNextPower = enemy.key === "unknown" ? getGoatInitialPower(enemy) : null;
   germanyBerserkCooldown = false;
+  updateCompetitionHud();
+
+  if (enemy.key === "space" && typeof startSpaceCompetition === "function") { startSpaceCompetition(enemy); return; }
 
   function enemyHit() {
-    let gain = enemy.stats.power;
-    const isCrit = Math.random() < enemy.stats.critChance;
+    const isGoat = enemy.key === "unknown";
+    let gain = isGoat ? competitionState.goatNextPower : getCompetitionEnemyPower(enemy);
+    const isCrit = !isGoat && Math.random() < enemy.stats.critChance;
 
     if (isCrit) {
       gain *= enemy.stats.critMult;
     }
 
     competitionState.enemyScore += gain;
+    if (isGoat) competitionState.goatNextPower *= 2;
 
     const opponentEl = document.getElementById("competition-opponent");
     if (opponentEl) {
@@ -579,7 +599,7 @@ function tryTriggerEnemyAbility(enemy) {
   const rushSpeed = enemy.stats.speed / ability.speedMultiplier;
 
   competitionState.enemyInterval = setInterval(() => {
-    let gain = enemy.stats.power;
+    let gain = getCompetitionEnemyPower(enemy);
     const isCrit = Math.random() < enemy.stats.critChance;
 
     if (isCrit) {
@@ -608,7 +628,7 @@ function tryTriggerEnemyAbility(enemy) {
     clearInterval(competitionState.enemyInterval);
 
     competitionState.enemyInterval = setInterval(() => {
-      let gain = enemy.stats.power;
+      let gain = getCompetitionEnemyPower(enemy);
       const isCrit = Math.random() < enemy.stats.critChance;
 
       if (isCrit) {
@@ -667,7 +687,7 @@ function tryTriggerGermanyBerserk(enemy) {
   const berserkSpeed = enemy.stats.speed / ability.speedMultiplier;
 
   competitionState.enemyInterval = setInterval(() => {
-    let gain = enemy.stats.power * ability.powerMultiplier;
+    let gain = getCompetitionEnemyPower(enemy) * ability.powerMultiplier;
     const isCrit = Math.random() < enemy.stats.critChance;
 
     if (isCrit) {
@@ -699,7 +719,7 @@ function tryTriggerGermanyBerserk(enemy) {
     clearInterval(competitionState.enemyInterval);
 
     competitionState.enemyInterval = setInterval(() => {
-      let gain = enemy.stats.power;
+      let gain = getCompetitionEnemyPower(enemy);
       const isCrit = Math.random() < enemy.stats.critChance;
 
       if (isCrit) {
@@ -1233,6 +1253,7 @@ function spawnCarnivalBall() {
 }
 
 function stopCompetitionEnemy() {
+  if (typeof stopSpaceCompetition === "function") stopSpaceCompetition();
   if (competitionState.enemyInterval) {
     clearInterval(competitionState.enemyInterval);
     competitionState.enemyInterval = null;

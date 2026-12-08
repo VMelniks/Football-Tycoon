@@ -1,0 +1,17 @@
+/* Field hero only; decorations, balls and Competition retain their existing styles. */
+#game-screen .moving-field-player { pointer-events:none; transition:none; }
+#game-screen .player-movement-trail { z-index:9; pointer-events:none; user-select:none; filter:brightness(.5) saturate(.5); animation:playerTrailFade var(--trail-life) linear forwards; }
+#game-screen .player-movement-trail .player-part { animation:none; }
+@keyframes playerTrailFade { from { opacity:var(--trail-opacity); } to { opacity:0; } }
+@media (prefers-reduced-motion:reduce) { #game-screen .player-movement-trail { display:none; } }
+
+/* Split only the existing sock/leg layer; the outfit assets stay unchanged. */
+#game-screen .moving-field-player:is([data-strike-type="foot"],[data-strike-type="volley"]) > .p-socks:not(.player-kick-leg) { clip-path:inset(0 48% 0 0); }
+#game-screen .moving-field-player > .player-kick-leg { clip-path:inset(0 0 0 48%); transform-origin:65% 8%; z-index:3; }
+#game-screen .moving-field-player[data-strike-type="foot"] > .p-shirt,
+#game-screen .moving-field-player[data-strike-type="foot"] > .p-head { animation:none; }
+
+#game-screen .player-strike-upper { position:absolute; inset:0; pointer-events:none; z-index:4; }
+#game-screen .moving-field-player[data-strike-type="volley"] .player-part { animation:none; }
+
+#game-screen .moving-field-player:is([data-strike-type="head"],[data-strike-type="jump-header"]) .player-part { animation:none; }

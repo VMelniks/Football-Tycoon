@@ -1,0 +1,17 @@
+# Local editor and assistant dependencies
+.kilo/
+.vscode/
+node_modules/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Generated reports, backups and logs
+backups/
+test-results/
+playwright-report/
+*.log
+Thumbs.db
+.DS_Store

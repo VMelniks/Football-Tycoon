@@ -74,7 +74,7 @@ const prestigeSkills = [
   {
     k: "dogCritChance",
     name: "ОСТРЫЙ НЮХ",
-    desc: "+7% шанс крита друга",
+    desc: "+5% к шансу крита друга за уровень",
     group: "basic",
     max: 3,
   },
@@ -106,7 +106,7 @@ const prestigeSkills = [
   {
     k: "madDog",
     name: "БЕШЕНЫЙ ПЁС",
-    desc: "Друг атакует в два раза быстрее",
+    desc: "Уменьшает интервал ударов друга на 0,2 с до погодных модификаторов",
     group: "ultimate",
     max: 1,
   },
@@ -130,7 +130,7 @@ function getPrestigeSkillCost(skill) {
   return 999999;
 }
 
-function canSeePrestigeSkill(skill) {
+function isPrestigeSkillUnlocked(skill) {
   const s = prestigeData.skills;
 
   // Первый ряд всегда виден
@@ -169,46 +169,13 @@ function canSeePrestigeSkill(skill) {
   return true;
 }
 
+// Compatibility entry point now opens the unified ritual, never a standalone tree.
 function openPrestigeMenu() {
-  const menu = document.getElementById("menu-screen");
-  const prestige = document.getElementById("prestige-screen");
-  const adminUI = document.getElementById("admin-ui");
-
-  if (!prestige) {
-    console.error("prestige-screen не найден");
-    return;
-  }
-
-  if (menu) menu.classList.remove("active");
-  if (adminUI) adminUI.style.display = "none";
-
-  prestige.classList.add("active");
-
-  if (typeof renderPrestigeTree === "function") {
-    renderPrestigeTree();
-  }
-
-  if (typeof updatePrestigeExitState === "function") {
-    updatePrestigeExitState();
-  }
+  if (typeof openRebirthScene === "function") openRebirthScene();
 }
-
 function closePrestigeMenu() {
-  if (prestigeResetRequired) {
-    showGameMessage?.(
-      "⚠️ НУЖЕН СБРОС",
-      "Вы уже выбрали постоянный талант.<br>Теперь нужно сбросить прогресс, чтобы завершить перерождение.",
-    );
-    return;
-  }
-
-  const menu = document.getElementById("menu-screen");
-  const prestige = document.getElementById("prestige-screen");
-  const adminUI = document.getElementById("admin-ui");
-
-  if (prestige) prestige.classList.remove("active");
-  if (menu) menu.classList.add("active");
-  if (adminUI) adminUI.style.display = "flex";
+  const tree = document.getElementById("prestige-screen");
+  if (tree?.open) tree.close();
 }
 
 function renderPrestigeTree() {
@@ -224,15 +191,13 @@ function renderPrestigeTree() {
 
     const lvl = prestigeData.skills[skill.k] || 0;
     const isMax = lvl >= skill.max;
-    const canSee = canSeePrestigeSkill(skill);
+    const unlocked = isPrestigeSkillUnlocked(skill);
     const cost = getPrestigeSkillCost(skill);
-    const canBuy = (data.gems || 0) >= cost;
+    const canBuy = unlocked && (data.gems || 0) >= cost;
 
-    el.style.display = canSee ? "block" : "none";
+    el.style.display = "block";
 
-    if (!canSee) return;
-
-    el.title = `${skill.name}\n\n${skill.desc}\n\nСтоимость: ${cost} 💎\nУровень: ${lvl}/${skill.max}`;
+    el.title = `${unlocked ? "" : "Сначала прокачайте предыдущий навык.\n\n"}${skill.name}\n\n${skill.desc}\n\nСтоимость: ${cost} 💎\nУровень: ${lvl}/${skill.max}`;
 
     el.innerHTML = `
       <div class="prestige-node-title">
@@ -258,11 +223,18 @@ function renderPrestigeTree() {
     el.onclick = () => buyPrestigeSkill(skill.k);
   });
 }
-function buyPrestigeSkill(skillKey) {
+function prestigePurchaseMessage(title, text) {
+  const notice = document.getElementById("prestige-reset-notice");
+  if (notice && document.getElementById("prestige-screen")?.open) {
+    notice.textContent = `${title}. ${text} ${prestigeResetRequired ? "Ритуал уже начат: для выхода завершите Перерождение." : "До первой покупки можно выйти без последствий."}`;
+  } else if (typeof showGameMessage === "function") showGameMessage(title, text);
+}
+function buyPrestigeSkill(skillKey, confirmed = false) {
+  if (typeof canBuyRebirthSkill === "function" && !canBuyRebirthSkill()) return;
   const skill = prestigeSkills.find((s) => s.k === skillKey);
   if (!skill) return;
 
-  if (!canSeePrestigeSkill(skill)) return;
+  if (!isPrestigeSkillUnlocked(skill)) return;
 
   const currentLevel = prestigeData.skills[skillKey] || 0;
 
@@ -271,17 +243,40 @@ function buyPrestigeSkill(skillKey) {
   const cost = getPrestigeSkillCost(skill);
 
   if ((data.gems || 0) < cost) {
-    showGameMessage?.(
+    prestigePurchaseMessage(
       "❌ НЕДОСТАТОЧНО ГЕМОВ",
       `Для покупки таланта нужно 💎 ${cost}.`,
     );
     return;
   }
 
+  if (!prestigeResetRequired && !confirmed && typeof confirmFirstRebirthPurchase === "function")
+    return confirmFirstRebirthPurchase(skillKey);
+
+  const previousGems = data.gems;
+  const previousPending = prestigeResetRequired;
+  const previousStoryPending = typeof wizardRebirthData !== "undefined" && wizardRebirthData.pendingReset;
+  const previousNotice = typeof wizardRebirthData !== "undefined" && wizardRebirthData.purchaseNoticeSeen;
   data.gems -= cost;
   prestigeData.skills[skillKey]++;
 
   prestigeResetRequired = true;
+  if (typeof wizardRebirthData !== "undefined") {
+    wizardRebirthData.pendingReset = true;
+    if (!previousPending) wizardRebirthData.purchaseNoticeSeen = false;
+  }
+  // Irrevocable choices use the existing save format, including the paid gems.
+  if (typeof saveGame === "function" && saveGame(false) === false) {
+    data.gems = previousGems;
+    prestigeData.skills[skillKey] = currentLevel;
+    prestigeResetRequired = previousPending;
+    if (typeof wizardRebirthData !== "undefined") {
+      wizardRebirthData.pendingReset = previousStoryPending;
+      wizardRebirthData.purchaseNoticeSeen = previousNotice;
+    }
+    prestigePurchaseMessage("НЕ УДАЛОСЬ СОХРАНИТЬ", "Покупка не выполнена. Освободите место для сохранения и попробуйте снова.");
+    return;
+  }
   updatePrestigeExitState();
 
   renderPrestigeTree();
@@ -292,15 +287,14 @@ function buyPrestigeSkill(skillKey) {
 }
 
 function updatePrestigeExitState() {
-  const closeBtn = document.getElementById("close-prestige-btn");
-
-  if (!closeBtn) return;
-
-  if (prestigeResetRequired) {
-    closeBtn.style.display = "none";
-  } else {
-    closeBtn.style.display = "inline-block";
+  const notice = document.getElementById("prestige-reset-notice");
+  if (notice) {
+    notice.style.visibility = "visible";
+    notice.textContent = prestigeResetRequired
+      ? "Навык куплен. Выход из подвала заблокирован: завершите Перерождение, чтобы продолжить игру."
+      : "Покупки сохраняются сразу. Первая покупка запускает обязательный ритуал: вернуться в игру можно только через Перерождение.";
   }
+  if (typeof updateRebirthSceneUI === "function") updateRebirthSceneUI();
 }
 
 function createFreshDataAfterPrestige(keepGems) {
@@ -312,6 +306,10 @@ function createFreshDataAfterPrestige(keepGems) {
     competition: {
       currentLevel: 0,
       unlocked: {
+        space: false,
+        unknown: false,
+        cameroon: false,
+        france: false,
         spain: true,
         england: false,
         germany: false,
@@ -321,6 +319,10 @@ function createFreshDataAfterPrestige(keepGems) {
         italy: false,
       },
       firstClear: {
+        space: false,
+        unknown: false,
+        cameroon: false,
+        france: false,
         spain: false,
         england: false,
         germany: false,
@@ -359,6 +361,7 @@ function createFreshDataAfterPrestige(keepGems) {
       equip: 0,
       timeCoin: 0,
       footballSchool: 0,
+      hydrometcenter: 0,
       reaction: 0,
       multiBall: 0,
       goldBall: 0,
@@ -413,6 +416,7 @@ function createFreshDataAfterPrestige(keepGems) {
       equip: 10,
       timeCoin: 300,
       footballSchool: 100,
+      hydrometcenter: 10000,
       reaction: 100,
       multiBall: 300,
       goldBall: 50,
@@ -441,14 +445,7 @@ function createFreshDataAfterPrestige(keepGems) {
 }
 
 function canShowPrestigeButton() {
-  return (
-    (data.lvls.crystalBall || 0) > 0 ||
-    (data.lvls.synergy || 0) > 0 ||
-    (data.lvls.personalReward || 0) > 0 ||
-    (data.lvls.crystalTime || 0) > 0 ||
-    (data.lvls.vip || 0) > 0 ||
-    (data.lvls.surprisePiggy || 0) > 0
-  );
+  return typeof wizardRebirthData !== "undefined" && wizardRebirthData.trainingSeen;
 }
 
 function updatePrestigeButton() {
@@ -456,11 +453,19 @@ function updatePrestigeButton() {
   if (!btn) return;
 
   btn.style.display = canShowPrestigeButton() ? "inline-block" : "none";
+  if (typeof schedulePendingRebirthScene === "function") schedulePendingRebirthScene();
 }
 function resetProgressForPrestige() {
+  if (typeof wizardRebirthData !== "undefined" && (!wizardRebirthRitualCommitting || !wizardRebirthData.pendingReset)) return false;
   const keepGems = data.gems || 0;
+  if ((data.lvls.footballSchool || 0) > 0) footballSchoolData.unlocked = true;
 
+  syncFootballerAppearances();
+  footballerAppearances = footballSchoolData.skills.graduates > 0
+    ? footballerAppearances.slice(0, 1) : [];
   data = createFreshDataAfterPrestige(keepGems);
+  restoreGraduateFootballers();
+  syncFootballerAppearances();
 
   matchHistory.lifeRecords = {
     xp: 0,
@@ -477,6 +482,7 @@ function resetProgressForPrestige() {
   prestigeData.totalPrestiges++;
 
   prestigeResetRequired = false;
+  if (typeof wizardRebirthData !== "undefined") wizardRebirthData.pendingReset = false;
 
   if (typeof updateUI === "function") {
     updateUI();
@@ -507,31 +513,7 @@ document.addEventListener("DOMContentLoaded", () => {
     closeBtn.addEventListener("click", closePrestigeMenu);
   }
 
-  if (resetBtn) {
-    resetBtn.addEventListener("click", () => {
-      showGameMessage(
-        "💎 ПЕРЕРОЖДЕНИЕ",
-        `
-        Вы действительно хотите переродиться?<br><br>
-        ❗ Весь обычный прогресс будет сброшен<br>
-        ✅ Таланты престижа останутся навсегда
-        `,
-        [
-          {
-            text: "ОТМЕНА",
-            className: "msg-btn-cancel",
-          },
-          {
-            text: "ПЕРЕРОДИТЬСЯ",
-            className: "msg-btn-confirm",
-            onClick: () => {
-              resetProgressForPrestige();
-            },
-          },
-        ],
-      );
-    });
-  }
+  if (resetBtn) resetBtn.addEventListener("click", closePrestigeMenu);
 
   updatePrestigeButton();
 });

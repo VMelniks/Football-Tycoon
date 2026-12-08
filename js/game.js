@@ -2,7 +2,9 @@
 // Audio & Music
 // =============================================
 const audioSettings = {
-  musicVolume: 0.09,
+  masterVolume: 0.8,
+  menuMusicVolume: 0.4,
+  matchMusicVolume: 0.3,
   soundVolume: 0.8,
   musicEnabled: true,
   soundEnabled: true,
@@ -17,6 +19,8 @@ const music = {
   ],
 
   game: new Audio("match/music/game.mp3"),
+  rain: new Audio("match/music/rain.mp3"),
+  night: new Audio("match/music/night.mp3"),
 
   competition: {
     spain: new Audio("match/music/spain.mp3"),
@@ -32,6 +36,7 @@ const music = {
 };
 
 const sounds = {
+  reborn: new Audio("match/sound/reborn.mp3"),
   kick: [new Audio("match/sound/kick.mp3"), new Audio("match/sound/kick.mp3")],
 
   gold: [new Audio("match/sound/gold.mp3"), new Audio("match/sound/gold.mp3")],
@@ -69,6 +74,7 @@ const sounds = {
 };
 
 const menuPlaylist = music.menu;
+const matchMusicTracks = [music.game, music.rain, music.night];
 let currentMusic = null;
 let currentMusicType = null;
 let currentMenuTrackIndex = 0;
@@ -83,8 +89,10 @@ menuPlaylist.forEach((track) => {
   });
 });
 
-music.game.preload = "auto";
-music.game.loop = true;
+matchMusicTracks.forEach((track) => {
+  track.preload = "auto";
+  track.loop = true;
+});
 Object.values(music.competition).forEach((track) => {
   track.preload = "auto";
   track.loop = true;
@@ -94,21 +102,20 @@ Object.values(sounds).forEach((sound) => {
   sound.preload = "auto";
 });
 
-function applyMusicVolume() {
-  const volume = audioSettings.musicEnabled ? audioSettings.musicVolume : 0;
-
-  menuPlaylist.forEach((track) => {
-    track.volume = volume;
-  });
-
-  music.game.volume = volume;
-  Object.values(music.competition).forEach((track) => {
-    track.volume = volume;
-  });
+function getMusicVolume(type) {
+  if (!audioSettings.musicEnabled) return 0;
+  const volume = type === "menu" ? audioSettings.menuMusicVolume : audioSettings.matchMusicVolume;
+  return Math.pow(volume * audioSettings.masterVolume, 2);
 }
-
+function applyMusicVolume() {
+  menuPlaylist.forEach((track) => { track.volume = getMusicVolume("menu"); });
+  matchMusicTracks.forEach((track) => { track.volume = getMusicVolume("game"); });
+  Object.values(music.competition).forEach((track) => { track.volume = getMusicVolume("game"); });
+}
 function setMusicVolume(value) {
-  audioSettings.musicVolume = Math.max(0, Math.min(1, Number(value) || 0));
+  const volume = Math.max(0, Math.min(1, Number(value) || 0));
+  audioSettings.menuMusicVolume = volume;
+  audioSettings.matchMusicVolume = volume;
   applyMusicVolume();
 }
 
@@ -140,7 +147,7 @@ const soundPools = new Map();
 const soundIndexes = new WeakMap();
 
 function playSound(sound, volume = 0.2, randomPitch = true) {
-  if (!sound) return;
+  if (!sound || !audioSettings.soundEnabled) return;
 
   try {
     let audio = sound;
@@ -160,7 +167,7 @@ function playSound(sound, volume = 0.2, randomPitch = true) {
     audio.pause();
     audio.currentTime = 0;
 
-    audio.volume = volume;
+    audio.volume = Math.max(0, Math.min(1, volume * Math.pow(audioSettings.soundVolume * audioSettings.masterVolume, 2)));
 
     if (randomPitch) {
       audio.playbackRate = 0.9 + Math.random() * 0.2;
@@ -178,8 +185,10 @@ function stopAllMusic() {
     track.currentTime = 0;
   });
 
-  music.game.pause();
-  music.game.currentTime = 0;
+  matchMusicTracks.forEach((track) => {
+    track.pause();
+    track.currentTime = 0;
+  });
   Object.values(music.competition).forEach((track) => {
     track.pause();
     track.currentTime = 0;
@@ -198,9 +207,7 @@ function playMenuTrack(index) {
   currentMenuTrackIndex = index;
   currentMusicType = "menu";
   currentMusic = menuPlaylist[currentMenuTrackIndex];
-  currentMusic.volume = audioSettings.musicEnabled
-    ? audioSettings.musicVolume
-    : 0;
+  currentMusic.volume = getMusicVolume(currentMusicType);
   currentMusic.muted = false;
 
   applyMusicVolume();
@@ -236,7 +243,8 @@ function playMusic(type) {
   }
 
   if (type === "game") {
-    if (currentMusicType === "game" && currentMusic === music.game) {
+    const track = isRainMatch() ? music.rain : isNightMatch() ? music.night : music.game;
+    if (currentMusicType === "game" && currentMusic === track) {
       applyMusicVolume();
       return;
     }
@@ -244,10 +252,8 @@ function playMusic(type) {
     stopAllMusic();
 
     currentMusicType = "game";
-    currentMusic = music.game;
-    currentMusic.volume = audioSettings.musicEnabled
-      ? audioSettings.musicVolume
-      : 0;
+    currentMusic = track;
+    currentMusic.volume = getMusicVolume(currentMusicType);
     currentMusic.muted = false;
 
     applyMusicVolume();
@@ -277,20 +283,22 @@ function unlockAudio() {
     );
   });
 
-  music.game.muted = true;
-  music.game.currentTime = 0;
-  silentSounds.push(
-    music.game
+  matchMusicTracks.forEach((track) => {
+    track.muted = true;
+    track.currentTime = 0;
+    silentSounds.push(
+      track
       .play()
       .then(() => {
-        music.game.pause();
-        music.game.currentTime = 0;
-        music.game.muted = false;
+        track.pause();
+        track.currentTime = 0;
+        track.muted = false;
       })
       .catch(() => {
-        music.game.muted = false;
+        track.muted = false;
       }),
-  );
+    );
+  });
 
   audioUnlocked = true;
   return Promise.allSettled(silentSounds);
@@ -311,9 +319,7 @@ function playCompetitionMusic(opponentKey) {
 
   currentMusicType = "competition";
   currentMusic = track;
-  currentMusic.volume = audioSettings.musicEnabled
-    ? audioSettings.musicVolume
-    : 0;
+  currentMusic.volume = getMusicVolume(currentMusicType);
   currentMusic.muted = false;
 
   applyMusicVolume();
@@ -514,11 +520,17 @@ const ballPositions = [
   { left: "74%", top: "80%" },
 ];
 
-function moveBallToRandomPosition(usedIndexes = []) {
+function moveBallToRandomPosition(usedIndexes = [], expiredMainBallIndex = -1) {
   const ballContainer = document.getElementById("ball-container");
   if (!ballContainer) return;
 
-  const newIndex = getRandomFreeBallIndex(usedIndexes, [currentMainBallIndex]);
+  const hasThroughBall = footballSchoolData.skills.throughBall > 0;
+  const canRepeatPosition = expiredMainBallIndex >= 0 &&
+    expiredMainBallIndex < ballPositions.length && !usedIndexes.includes(expiredMainBallIndex);
+  const repeatPosition = canRepeatPosition && hasThroughBall &&
+    Math.random() < 0.2;
+  const newIndex = repeatPosition ? expiredMainBallIndex
+    : getRandomFreeBallIndex(usedIndexes, [currentMainBallIndex]);
   if (newIndex === -1) return;
 
   const pos = ballPositions[newIndex];
@@ -526,6 +538,8 @@ function moveBallToRandomPosition(usedIndexes = []) {
   ballContainer.style.top = pos.top;
   ballContainer.style.transform = "translate(-50%, -50%)";
 
+  const mainBall = document.getElementById("ball");
+  if (mainBall) delete mainBall.dataset.lastPlayerHitXP;
   currentMainBallIndex = newIndex;
   usedIndexes.push(newIndex);
 }
@@ -664,19 +678,28 @@ function isAutumnMatch() {
   return currentMode === "normal" && currentNormalFieldType === "autumn";
 }
 
+const DIFFICULTY_SETTINGS_KEY = "footballJourney.difficulty";
+const difficultyBallLifeTimes = { easy: 1000, normal: 750, hard: 500 };
+let gameDifficulty = "normal";
+
+function getBaseBallLifeTime() {
+  return currentMode === "competition" ? 500 : difficultyBallLifeTimes[gameDifficulty];
+}
+
 function getExtraBallLifeTime() {
   const prestigeSkills =
     typeof prestigeData !== "undefined" && prestigeData.skills
       ? prestigeData.skills
       : {};
 
-  const baseTime = currentMode === "competition" ? 500 : 750;
+  const baseTime = getBaseBallLifeTime();
 
   const specialReactionBonus = (data.lvls.specialReaction || 0) * 250;
   const prestigeBonus = (prestigeSkills.superReaction || 0) * 250;
   const snowBonus = isSnowMatch() ? 500 : 0;
 
-  return baseTime + specialReactionBonus + prestigeBonus + snowBonus;
+  const amuletBonus = typeof getActiveAmuletBonuses === "function" ? (getActiveAmuletBonuses().ballLifeMs || 0) : 0;
+  return baseTime + specialReactionBonus + prestigeBonus + snowBonus + amuletBonus;
 }
 function applySnowFreezeVisual(target) {
   if (!target) return;
@@ -715,7 +738,7 @@ function updateMultiBalls() {
   moveAllBallsToRandomPositions();
 }
 
-function moveAllBallsToRandomPositions() {
+function moveAllBallsToRandomPositions(expiredMainBallIndex = -1) {
   const usedIndexes = [];
 
   extraBalls.forEach((extraBall) => {
@@ -727,12 +750,24 @@ function moveAllBallsToRandomPositions() {
     }
   });
 
-  moveBallToRandomPosition(usedIndexes);
+  moveBallToRandomPosition(usedIndexes, expiredMainBallIndex);
 
   const mainBall = document.getElementById("ball");
   if (mainBall) {
     applyBallType(mainBall, isAutumnMatch() ? "gold" : "normal");
   }
+}
+
+function awardFinishingXP(ball) {
+  if (!ball || (ball.id !== "ball" && !ball.classList.contains("extra-ball"))) return;
+  const lastHit = Number(ball.dataset.lastPlayerHitXP || 0);
+  delete ball.dataset.lastPlayerHitXP;
+  if (!footballSchoolData.skills.finishing || !Number.isFinite(lastHit) || lastHit <= 0) return;
+  const bonus = lastHit;
+  sFinishingXP += bonus;
+  const pos = getElementCenter(ball);
+  if (pos) spawnFloatingText("+" + bonus, pos.x, pos.y, "finishing");
+  refreshMatchRuntimeUI();
 }
 
 function updateExtraBallLife() {
@@ -747,6 +782,7 @@ function updateExtraBallLife() {
     if (spawnTime <= 0 || lifeTime <= 0) return;
 
     if (now - spawnTime >= lifeTime) {
+      awardFinishingXP(ball);
       tryDefectiveBallExplosion(ball);
 
       ball.style.display = "none";
@@ -764,13 +800,14 @@ function getMainBallLifeTime() {
       ? prestigeData.skills
       : {};
 
-  const baseTime = currentMode === "competition" ? 500 : 750;
+  const baseTime = getBaseBallLifeTime();
 
   const reactionBonus = (data.lvls.reaction || 0) * 250;
   const prestigeBonus = (prestigeSkills.superReaction || 0) * 250;
   const snowBonus = isSnowMatch() ? 500 : 0;
 
-  return baseTime + reactionBonus + prestigeBonus + snowBonus;
+  const amuletBonus = typeof getActiveAmuletBonuses === "function" ? (getActiveAmuletBonuses().ballLifeMs || 0) : 0;
+  return baseTime + reactionBonus + prestigeBonus + snowBonus + amuletBonus;
 }
 
 function scheduleMainBallMove(delay = null) {
@@ -784,9 +821,12 @@ function scheduleMainBallMove(delay = null) {
   mainBallMoveTimeout = setTimeout(() => {
     const mainBall = document.getElementById("ball");
 
+    awardFinishingXP(mainBall);
+    if (mainBall) delete mainBall.dataset.rehearsedMove;
+    const expiredMainBallIndex = currentMainBallIndex;
     tryDefectiveBallExplosion(mainBall);
 
-    moveAllBallsToRandomPositions();
+    moveAllBallsToRandomPositions(expiredMainBallIndex);
 
     if (isSnowMatch()) {
       applySnowFreezeVisual(mainBall);
@@ -840,6 +880,7 @@ function trySpawnExtraBall() {
   ball.style.top = pos.top;
   ball.style.setProperty("--angle", "0deg");
 
+  delete ball.dataset.lastPlayerHitXP;
   ball.dataset.spawnTime = Date.now().toString();
   ball.dataset.lifeTime = getExtraBallLifeTime().toString();
 
@@ -1604,6 +1645,13 @@ function spawnFloatingText(text, x, y, type = "xp") {
     el.style.color = "#135713";
     el.style.fontSize = "1.6rem";
   }
+  else if (type === "finishing") {
+    el.className = "floating-xp";
+    el.textContent = text;
+    el.style.fontSize = "2.7rem";
+    el.style.fontWeight = "900";
+    el.style.webkitTextStroke = "0.6px #3498db";
+  }
   // XP / крит
   else {
     el.className = "floating-xp";
@@ -1645,9 +1693,11 @@ let data = {
       brazil: false,
       italy: false,
       france: false,
+      space: false,
+      unknown: false,
     },
 
-    firstClear: {},
+    firstClear: { spain: false, england: false, netherlands: false, germany: false, cameroon: false, norway: false, italy: false, brazil: false, france: false, space: false, unknown: false },
 
     selected: "spain",
   },
@@ -1679,6 +1729,7 @@ let data = {
     equip: 0,
     timeCoin: 0,
     footballSchool: 0,
+    hydrometcenter: 0,
     reaction: 0,
     multiBall: 0,
     goldBall: 0,
@@ -1730,6 +1781,7 @@ let data = {
     equip: 3,
     timeCoin: 3,
     footballSchool: 1,
+    hydrometcenter: 1,
     reaction: 3,
     multiBall: 3,
     goldBall: 3,
@@ -1782,6 +1834,7 @@ let data = {
     equip: 10,
     timeCoin: 300,
     footballSchool: 100,
+    hydrometcenter: 10000,
     reaction: 100,
     multiBall: 300,
     goldBall: 50,
@@ -1826,14 +1879,14 @@ const nodeData = [
     k: "friend",
     name: "ДРУГ",
     cur: "xp",
-    desc: "Автоматически приносит +1🔹 каждые 1с",
+    desc: "Автоматически приносит +1🔹 каждые 1с. При наличии друга шанс выпадения амулетов ×2",
   },
   {
     id: "node-footy",
     k: "footy",
     name: "ФУТБОЛИСТ",
     cur: "coin",
-    desc: "Каждый футболист приносит 5🔹 + 10% от силы твоего удара каждую секунду",
+    desc: "Каждый футболист приносит 10🔹 + 10% от силы твоего удара каждую секунду",
   },
   {
     id: "node-footballSchool",
@@ -1945,7 +1998,7 @@ const nodeData = [
     k: "vip",
     name: "VIP ЛОЖА",
     cur: "coin",
-    desc: "Шанс 30/60/90%, что придёт VIP-фанат и принесёт 3💎",
+    desc: "Шанс 30/60/90%, что придёт VIP-фанат и принесёт 5💎",
   },
   {
     id: "node-timeCoin",
@@ -2084,6 +2137,13 @@ const nodeData = [
     desc: "Увеличивает время заморозки объектов на 0.25с, 0.5с и 0.75с",
   },
   {
+    id: "node-hydrometcenter",
+    k: "hydrometcenter",
+    name: "ГИДРОМЕТЦЕНТР",
+    cur: "coin",
+    desc: "Открывает Гидрометцентр после первого уровня «Сильного мороза»: постоянные улучшения и настройка вероятностей погоды.",
+  },
+  {
     id: "node-goldBall",
     k: "goldBall",
     name: "ЗОЛОТОЙ МЯЧ",
@@ -2177,6 +2237,37 @@ let playerSettings = {
 };
 
 const MAX_HEADS = 18;
+const FOOTBALLER_KIT_COLORS = ["white", "red", "blue", "black"];
+let footballerAppearances = [];
+
+function createFootballerAppearance() {
+  const randomColor = () => FOOTBALLER_KIT_COLORS[Math.floor(Math.random() * FOOTBALLER_KIT_COLORS.length)];
+  return {
+    head: 1 + Math.floor(Math.random() * MAX_HEADS),
+    shirtColor: randomColor(),
+    shortsColor: randomColor(),
+    socksColor: randomColor(),
+  };
+}
+
+// Fill missing/invalid appearances once; retain valid identities across redraws.
+function syncFootballerAppearances() {
+  const count = Math.min(5, Math.max(0, Math.floor(data.lvls.footy || 0)));
+  let changed = footballerAppearances.length !== count;
+  footballerAppearances.length = count;
+  for (let index = 0; index < count; index++) {
+    const appearance = footballerAppearances[index];
+    const valid = appearance && Number.isInteger(appearance.head) &&
+      appearance.head >= 1 && appearance.head <= MAX_HEADS &&
+      [appearance.shirtColor, appearance.shortsColor, appearance.socksColor]
+        .every((color) => FOOTBALLER_KIT_COLORS.includes(color));
+    if (!valid) {
+      footballerAppearances[index] = createFootballerAppearance();
+      changed = true;
+    }
+  }
+  return changed;
+}
 
 const AVAILABLE_FLAGS = [
   "ar", // Аргентина (первая)
@@ -2423,6 +2514,10 @@ function updatePlayerFlag() {
 
   flagEl.src = `flags/${playerSettings.country}.png`;
 }
+function formatDisplayNumber(value) {
+  return String(Number(Number(value).toFixed(1)));
+}
+
 function updatePlayerCardStats() {
   const clickStat = document.getElementById("card-stat-click");
   const critStat = document.getElementById("card-stat-crit");
@@ -2444,8 +2539,8 @@ function updatePlayerCardStats() {
       ? getPlayerKickPower()
       : lvls.click || 0;
 
-  const critVal =
-    (lvls.crit || 0) * 2 + (prestigeSkills.playerCritChance || 0) * 2;
+  const critStats = getPlayerCritStats();
+  const critVal = critStats.chance;
 
   const footyTotal = getFootballerPowerPerSecond();
 
@@ -2456,16 +2551,8 @@ function updatePlayerCardStats() {
   const friendBonus = (lvls.friendPower || 0) * 2;
   const teamVal = friendBase + friendBonus + prestigeDogPower + footyTotal;
 
-  const prestigeReactionBonus = (prestigeSkills.superReaction || 0) * 0.25;
-
-  const reactionVal =
-    (0.75 + (lvls.reaction || 0) * 0.25 + prestigeReactionBonus).toFixed(2) +
-    "с";
-
-  const specialReactionVal =
-    (0.75 + (lvls.specialReaction || 0) * 0.25 + prestigeReactionBonus).toFixed(
-      2,
-    ) + "с";
+  const reactionVal = (getMainBallLifeTime() / 1000).toFixed(2) + "с";
+  const specialReactionVal = (getExtraBallLifeTime() / 1000).toFixed(2) + "с";
 
   let reflexVal = "0";
 
@@ -2480,9 +2567,9 @@ function updatePlayerCardStats() {
     }
   }
 
-  if (clickStat) clickStat.innerText = damageVal;
+  if (clickStat) clickStat.innerText = formatDisplayNumber(damageVal);
   if (critStat) critStat.innerText = `${critVal}%`;
-  if (teamStat) teamStat.innerText = teamVal;
+  if (teamStat) teamStat.innerText = formatDisplayNumber(teamVal);
   if (reactionStat) reactionStat.innerText = reactionVal;
   if (specialReactionStat) specialReactionStat.innerText = specialReactionVal;
   if (reflexStat) reflexStat.innerText = reflexVal;
@@ -2502,6 +2589,8 @@ function showCompetitionPlayerCardClone() {
 
   if (!sourceCard || !wrap) return;
 
+  // Refresh for the current mode before copying, so Competition never shows amulet bonuses.
+  updatePlayerCardStats();
   wrap.innerHTML = "";
 
   const clone = sourceCard.cloneNode(true);
@@ -2701,6 +2790,8 @@ function registerMatchResults() {
   matchHistory.last.coins = totalCoins;
   matchHistory.last.gems = totalGems;
   matchHistory.last.timeMs = totalTime;
+  matchHistory.last.mode = "normal";
+  matchHistory.last.weather = currentNormalFieldType;
 
   matchHistory.total.xp += totalXp;
   matchHistory.total.coins += totalCoins;
@@ -2745,6 +2836,7 @@ function addRes(type, amt) {
   // Проверяем, существует ли объект data, чтобы не было ошибок
   if (typeof data !== "undefined") {
     data[type] += amt;
+    if (type === "gems" && typeof recordWizardGemReceipt === "function") recordWizardGemReceipt(amt);
 
     // Обновляем текст на экране (золото, опыт и т.д.)
     if (typeof updateUI === "function") {
@@ -2763,6 +2855,18 @@ function updateCompetitionHud() {
   const timerEl = document.getElementById("competition-timer-text");
   const playerScoreEl = document.getElementById("competition-player-score");
   const enemyScoreEl = document.getElementById("competition-enemy-score");
+  const goatPower = document.getElementById("competition-goat-power");
+  const isGoat = data.competition.selected === "unknown";
+  document.getElementById("competition-enemy-card")?.classList.toggle("competition-goat-card", isGoat);
+  if (goatPower) {
+    goatPower.hidden = !isGoat;
+    const power = competitionState.goatNextPower ?? 1;
+    const value = document.getElementById("competition-goat-power-value");
+    if (value) {
+      value.textContent = power >= 1e12 ? power.toExponential(3) : String(power);
+      value.title = String(power);
+    }
+  }
 
   if (timerEl) {
     timerEl.innerText = fmt(curMs);
@@ -2774,7 +2878,8 @@ function updateCompetitionHud() {
   }
 
   if (enemyScoreEl) {
-    enemyScoreEl.innerText = Math.floor(competitionState.enemyScore || 0);
+    const score = Math.floor(competitionState.enemyScore || 0);
+    enemyScoreEl.innerText = isGoat && score >= 1e12 ? score.toExponential(3) : score;
   }
 }
 
@@ -2818,6 +2923,74 @@ function savePlayerAndStart() {
   );
 }
 
+// Normalized field coordinates; nearest player first, then the surrounding group.
+const FOOTBALLER_POSITIONS = [
+  { x: 0.79, y: 0.58, scale: 0.44, flip: false },
+  { x: 0.82, y: 0.48, scale: 0.37, flip: false },
+  { x: 0.90, y: 0.48, scale: 0.37, flip: true },
+  { x: 0.93, y: 0.58, scale: 0.41, flip: true },
+  { x: 0.87, y: 0.66, scale: 0.43, flip: true },
+];
+
+function renderFootballers() {
+  syncFootballerAppearances();
+  document.querySelectorAll(".field-footballer").forEach((footballer) => footballer.remove());
+  if (currentMode === "competition") return;
+
+  const count = Math.min(FOOTBALLER_POSITIONS.length, Math.max(0, data.lvls.footy || 0));
+  FOOTBALLER_POSITIONS.slice(0, count).forEach(({ x, y, scale, flip }, index) => {
+    const appearance = footballerAppearances[index];
+    const footballer = createVisualPlayer(x * 100, y * 100, appearance.head,
+      appearance.shirtColor, appearance.shortsColor, appearance.socksColor);
+    if (!footballer) return;
+    footballer.classList.add("field-footballer");
+    footballer.setAttribute("aria-hidden", "true");
+    footballer.style.transform = `translate(-50%, -50%) scale(${scale}) scaleX(${flip ? -1 : 1})`;
+    footballer.style.zIndex = String(2 + FOOTBALLER_POSITIONS.filter((point) => point.y < y).length);
+    const idle = document.createElement("div");
+    idle.className = "footballer-idle";
+    idle.style.setProperty("--idle-duration", `${1.8 + index * 0.13}s`);
+    idle.style.setProperty("--idle-delay", `${-index * 0.37}s`);
+    while (footballer.firstChild) idle.appendChild(footballer.firstChild);
+    footballer.appendChild(idle);
+  });
+}
+
+function showFootballerIncome(amounts, combination) {
+  if (currentMode !== "normal") return;
+  const field = document.getElementById("game-screen");
+  if (!field || !field.classList.contains("active")) return;
+  const fieldRect = field.getBoundingClientRect();
+  if (!fieldRect.width || !fieldRect.height) return;
+  const heads = [...field.querySelectorAll(".field-footballer .p-head")];
+  const positions = heads.map((head) => {
+    const rect = head.getBoundingClientRect();
+    return {
+      x: (rect.left + rect.width / 2 - fieldRect.left) * field.clientWidth / fieldRect.width,
+      y: (rect.top - fieldRect.top) * field.clientHeight / fieldRect.height,
+    };
+  });
+  function show(text, x, y, extraClass = "", delayMs = 0) {
+    const label = document.createElement("div");
+    label.className = `footballer-income ${combination ? "footballer-income-combination" : ""} ${extraClass}`;
+    label.textContent = text;
+    label.style.left = `${x}px`;
+    label.style.top = `${y}px`;
+    label.style.animationDelay = `${delayMs}ms`;
+    field.appendChild(label);
+    setTimeout(() => label.remove(), 1100 + delayMs);
+  }
+  const staggerMs = combination ? 110 : 80;
+  positions.forEach(({ x, y }, index) => {
+    if (amounts[index] > 0) show(`+${Math.round(amounts[index])}`, x, y - 4, "", index * staggerMs);
+  });
+  if (combination && positions.length) {
+    const x = positions.reduce((sum, position) => sum + position.x, 0) / positions.length;
+    const y = Math.min(...positions.map((position) => position.y)) - 30;
+    show("КОМБИНАЦИЯ!", x, y, "footballer-income-title");
+  }
+}
+
 // 5. Отрисовка игрока на поле
 function createVisualPlayer(
   percentX,
@@ -2844,6 +3017,7 @@ function createVisualPlayer(
     `;
 
   field.appendChild(player);
+  return player;
 }
 
 // Твой код для дерева навыков ниже (оставил без изменений)
@@ -2867,6 +3041,388 @@ function updateCompetitionButton() {
 
   btn.style.display = data.lvls.competition > 0 ? "inline-flex" : "none";
 }
+// Football School levels are permanent; match effects are added separately.
+const footballSchoolSkills = [
+  { k: "leaderPlay", name: "Игра на лидера", group: "bronze", desc: "Каждый текущий футболист даёт игроку +1 к силе удара." },
+  { k: "combinationPlay", name: "Комбинационная игра", group: "bronze", desc: "Шанс, что команда проведём комбинацию, где каждый следующий ударит вдвое больше предыдущего." },
+  { k: "teamwork", name: "Командная игра", group: "bronze", desc: "Каждый футболист получает 10 XP + 20% итоговой силы игрока в секунду вместо базовых 10%. В соревнованиях футболисты не работают." },
+  { k: "graduates", name: "Выпускник", group: "silver", desc: "Сохраняет 1 футболиста после перерождения." },
+  { k: "throughBall", name: "Пас под удар", group: "silver", desc: "После окончания жизни основного мяча следующий основной мяч с шансом 20% появляется на той же свободной позиции." },
+  { k: "finishing", name: "Завершение", group: "silver", desc: "При окончании жизни основного или дополнительного мяча начисляет ещё 100% XP последнего удара игрока по этому мячу." },
+  { k: "star", name: "Звезда", group: "gold", desc: "Удваивает количество зрителей и фанатов." },
+  { k: "followUp", name: "Добивание", group: "gold", desc: "После случайного крита следующий удар игрока гарантированно критический. Повторную цепочку не запускает." },
+  { k: "rehearsedMove", name: "Домашняя заготовка", group: "gold", desc: "Удары игрока по самому первому мячу матча получают ×2 до конца жизни этого мяча." },
+];
+const footballSchoolPrices = {
+  bronze: 100000,
+  silver: 250000,
+  gold: 500000,
+};
+function getFootballSchoolSkillPrice(skill) {
+  return footballSchoolPrices[skill.group];
+}
+function getAudienceMultiplier() {
+  return (footballSchoolData.skills.star || 0) > 0 ? 2 : 1;
+}
+function getViewerCapacity() {
+  return ((data.lvls.viewer || 0) + (data.lvls.vStand || 0) * 10) * getAudienceMultiplier();
+}
+function getFanCount() {
+  return ((data.lvls.fan || 0) + (data.lvls.fSec || 0) * 10) * getAudienceMultiplier();
+}
+
+function normalizeFootballSchoolData(saved) {
+  const skills = {};
+  footballSchoolSkills.forEach((skill) => {
+    skills[skill.k] = saved?.skills?.[skill.k] > 0 ? 1 : 0;
+  });
+  const unlocked = saved?.unlocked === true || Object.values(skills).some((learned) => learned === 1);
+  return { skills, unlocked };
+}
+let footballSchoolData = normalizeFootballSchoolData();
+let footballSchoolReturnFocus = null;
+
+function updateFootballSchoolButton() {
+  const button = document.getElementById("open-football-school-btn");
+  const unlocked = (data.lvls.footballSchool || 0) > 0 && !!document.getElementById("football-school-dialog");
+  if (button) button.style.display = unlocked ? "inline-flex" : "none";
+  if (!unlocked) closeFootballSchoolMenu();
+}
+function updateFootballSchoolMenu() {
+  const wallet = document.getElementById("football-school-xp");
+  if (wallet) wallet.textContent = Math.floor(data.xp).toLocaleString("ru-RU");
+  footballSchoolSkills.forEach((skill) => {
+    const learned = footballSchoolData.skills[skill.k] === 1;
+    const price = getFootballSchoolSkillPrice(skill);
+    const statusEl = document.getElementById(`school-status-${skill.k}`);
+    const button = document.getElementById(`school-buy-${skill.k}`);
+    if (!statusEl || !button) return;
+    const card = button.closest(".school-skill-card");
+    card?.classList.toggle("is-learned", learned);
+    card?.classList.toggle("is-maxed", learned);
+    statusEl.textContent = learned ? "Изучено" : "Не изучено";
+    button.textContent = learned ? "MAX" : `Изучить · ${price.toLocaleString("ru-RU")} XP`;
+    const needsFootballer = skill.k === "graduates" && (data.lvls.footy || 0) < 1;
+    if (!learned && needsFootballer) button.textContent = "Нужен хотя бы 1 футболист";
+    button.disabled = learned || data.xp < price || needsFootballer;
+  });
+}
+function initFootballSchoolMenu() {
+  // Pages sharing game.js may predate the school markup.
+  if (!document.getElementById("football-school-dialog")) {
+    document.body.insertAdjacentHTML("beforeend", `<dialog id="football-school-dialog" aria-labelledby="football-school-title">
+      <div class="school-header">
+        <h1 id="football-school-title">ФУТБОЛЬНАЯ ШКОЛА</h1>
+        <button type="button" id="close-football-school-btn">НАЗАД</button>
+      </div>
+      <p class="school-wallet">Текущий XP: <b id="football-school-xp">0</b></p>
+      <p class="school-notice">Прогресс школы сохраняется после перерождения. Все 9 навыков изучаются один раз. Используйте «СОХРАНИТЬ» в меню для записи прогресса.</p>
+      <div class="school-groups">
+        <section class="school-group school-bronze"><h2>BRONZE</h2><div id="school-bronze-skills"></div></section>
+        <section class="school-group school-silver"><h2>SILVER</h2><div id="school-silver-skills"></div></section>
+        <section class="school-group school-gold"><h2>GOLD</h2><div id="school-gold-skills"></div></section>
+      </div>
+    </dialog>`);
+  }
+  if (!document.getElementById("open-football-school-btn")) {
+    const sidebar = document.querySelector(".save-game-wrap");
+    if (!sidebar) return;
+    sidebar.insertAdjacentHTML("beforeend", '<button id="open-football-school-btn" class="start-match-btn school-menu-btn" style="display: none">ФУТБОЛЬНАЯ ШКОЛА</button>');
+  }
+  ["bronze", "silver", "gold"].forEach((group) => {
+    const container = document.getElementById(`school-${group}-skills`);
+    container.innerHTML = footballSchoolSkills.filter((skill) => skill.group === group)
+      .map((skill) => `<article class="school-skill-card">
+        <h3>${skill.name}</h3><p>${skill.desc}</p>
+        <span id="school-status-${skill.k}"></span>
+        <button type="button" id="school-buy-${skill.k}"></button>
+      </article>`).join("");
+  });
+  footballSchoolSkills.forEach((skill) => {
+    document.getElementById(`school-buy-${skill.k}`).addEventListener("click", () => buyFootballSchoolSkill(skill.k));
+  });
+  document.getElementById("open-football-school-btn").addEventListener("click", openFootballSchoolMenu);
+  document.getElementById("close-football-school-btn").addEventListener("click", closeFootballSchoolMenu);
+  document.getElementById("football-school-dialog").addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeFootballSchoolMenu();
+  });
+  updateFootballSchoolButton();
+  updateFootballSchoolMenu();
+}
+function openFootballSchoolMenu() {
+  if ((data.lvls.footballSchool || 0) <= 0) return;
+  const dialog = document.getElementById("football-school-dialog");
+  if (!dialog || dialog.open) return;
+  footballSchoolReturnFocus = document.activeElement;
+  updateFootballSchoolMenu();
+  dialog.showModal();
+  if (typeof markSectionVisited === "function") markSectionVisited("school");
+  document.getElementById("close-football-school-btn").focus();
+}
+function closeFootballSchoolMenu() {
+  const dialog = document.getElementById("football-school-dialog");
+  if (!dialog?.open) return;
+  dialog.close();
+  if (footballSchoolReturnFocus?.getClientRects().length) footballSchoolReturnFocus.focus();
+}
+function buyFootballSchoolSkill(key) {
+  if ((data.lvls.footballSchool || 0) <= 0) return;
+  const skill = footballSchoolSkills.find((item) => item.k === key);
+  if (!skill) return;
+  if (footballSchoolData.skills[key] === 1) return;
+  if (key === "graduates" && (data.lvls.footy || 0) < 1) return;
+  const price = getFootballSchoolSkillPrice(skill);
+  if (data.xp < price) return;
+  data.xp -= price;
+  footballSchoolData.skills[key] = 1;
+  updateUI();
+  updateFootballSchoolMenu();
+}
+
+const HYDROMETCENTER_DIRECTIONS = [
+  { key: "rain", name: "Дождь / Весна" },
+  { key: "autumn", name: "Осень" },
+  { key: "snow", name: "Снег / Зима" },
+  { key: "night", name: "Ночь" },
+];
+const HYDROMETCENTER_UNLOCK_COST = 250000;
+const HYDROMETCENTER_MAX_CHANCE = 33;
+const HYDROMETCENTER_MIN_CHANCE = 1;
+const HYDROMETCENTER_TOTAL_LIMIT = 99;
+const HYDROMETCENTER_BASE_CHANCES = { rain: 10, autumn: 1, snow: 1, night: 1 };
+const HYDROMETCENTER_PRESENTER_IMAGES = {
+  normal: "match/girl/girl_summer.png",
+  rain: "match/girl/girl_rain.png",
+  autumn: "match/girl/girl_fall.png",
+  snow: "match/girl/girl_winter.png",
+  night: "match/girl/girl_night.png",
+};
+let hydrometcenterPresenterWeather = "normal";
+
+function updateHydrometcenterPresenter() {
+  const image = document.getElementById("hydrometcenter-presenter-image");
+  if (!image) return;
+  const chances = { normal: 100 - getHydrometcenterTotalChance(), ...hydrometcenterData.chances };
+  const maximum = Math.max(...Object.values(chances));
+  const leaders = Object.keys(chances).filter((key) => chances[key] === maximum);
+  if (leaders.length === 1) hydrometcenterPresenterWeather = leaders[0];
+  const source = HYDROMETCENTER_PRESENTER_IMAGES[hydrometcenterPresenterWeather] || HYDROMETCENTER_PRESENTER_IMAGES.normal;
+  if (image.getAttribute("src") !== source) image.src = source;
+}
+
+function normalizeHydrometcenterData(saved) {
+  const unlocked = {};
+  const chances = {};
+  const customized = {};
+  let remaining = HYDROMETCENTER_TOTAL_LIMIT;
+  HYDROMETCENTER_DIRECTIONS.forEach(({ key }) => {
+    const previouslyUnlocked = typeof saved?.unlocked?.[key] === "boolean"
+      ? saved.unlocked[key] : saved?.levels?.[key] > 0;
+    unlocked[key] = key === "rain" || previouslyUnlocked;
+    const chance = saved?.chances?.[key];
+    // Legacy saves with an explicit percentage retain it for unlocked directions.
+    customized[key] = unlocked[key] && Number.isFinite(chance) &&
+      (saved?.customized ? saved.customized[key] === true : previouslyUnlocked);
+    if (!customized[key]) {
+      chances[key] = HYDROMETCENTER_BASE_CHANCES[key];
+      remaining -= chances[key];
+    } else {
+      // Reserve the minimum for every custom direction before distributing the rest.
+      chances[key] = HYDROMETCENTER_MIN_CHANCE;
+      remaining -= HYDROMETCENTER_MIN_CHANCE;
+    }
+  });
+  // Reserve every untouched natural chance before clamping custom values.
+  HYDROMETCENTER_DIRECTIONS.forEach(({ key }) => {
+    if (!customized[key]) return;
+    const extra = Math.max(0, Math.min(
+      Math.floor(saved.chances[key]) - HYDROMETCENTER_MIN_CHANCE,
+      HYDROMETCENTER_MAX_CHANCE - HYDROMETCENTER_MIN_CHANCE,
+      remaining,
+    ));
+    chances[key] += extra;
+    remaining -= extra;
+  });
+  return { unlocked, chances, customized, tutorialSeen: saved?.tutorialSeen === true };
+}
+
+let hydrometcenterData = normalizeHydrometcenterData();
+let hydrometcenterReturnFocus = null;
+
+function canUnlockHydrometcenter() {
+  return (data.lvls.freezingTime || 0) >= 1;
+}
+
+function getHydrometcenterTotalChance() {
+  return HYDROMETCENTER_DIRECTIONS.reduce((sum, { key }) => sum + hydrometcenterData.chances[key], 0);
+}
+
+function setHydrometcenterChance(key, value) {
+  if (!(data.lvls.hydrometcenter > 0) || !HYDROMETCENTER_DIRECTIONS.some((direction) => direction.key === key)) return;
+  if (!hydrometcenterData.unlocked[key]) return;
+  const requested = Number(value);
+  if (!Number.isFinite(requested)) return;
+  const otherTotal = getHydrometcenterTotalChance() - hydrometcenterData.chances[key];
+  hydrometcenterData.chances[key] = Math.max(HYDROMETCENTER_MIN_CHANCE, Math.min(
+    Math.floor(requested),
+    HYDROMETCENTER_MAX_CHANCE,
+    HYDROMETCENTER_TOTAL_LIMIT - otherTotal,
+  ));
+  hydrometcenterData.customized[key] = true;
+  updateHydrometcenterMenu();
+}
+
+function unlockHydrometcenterDirection(key) {
+  if (!(data.lvls.hydrometcenter > 0) || !HYDROMETCENTER_DIRECTIONS.some((direction) => direction.key === key)) return;
+  if (hydrometcenterData.unlocked[key] || data.xp < HYDROMETCENTER_UNLOCK_COST) return;
+  data.xp -= HYDROMETCENTER_UNLOCK_COST;
+  hydrometcenterData.unlocked[key] = true;
+  updateUI();
+}
+
+function updateHydrometcenterMenu() {
+  updateHydrometcenterPresenter();
+  const total = getHydrometcenterTotalChance();
+  const remaining = HYDROMETCENTER_TOTAL_LIMIT - total;
+  const unlocked = (data.lvls.hydrometcenter || 0) > 0;
+  const button = document.getElementById("open-hydrometcenter-btn");
+  if (button) button.style.display = unlocked ? "inline-flex" : "none";
+  const dialog = document.getElementById("hydrometcenter-dialog");
+  if (!unlocked && dialog?.open) closeHydrometcenterMenu();
+  HYDROMETCENTER_DIRECTIONS.forEach(({ key }) => {
+    const directionUnlocked = hydrometcenterData.unlocked[key];
+    const maximum = directionUnlocked ? HYDROMETCENTER_MAX_CHANCE : 0;
+    const available = Math.min(maximum, hydrometcenterData.chances[key] + remaining);
+    const status = document.getElementById(`hydrometcenter-status-${key}`);
+    if (status) status.textContent = directionUnlocked ? "Открыто" : "Закрыто";
+    const sector = document.getElementById(`hydrometcenter-sector-${key}`);
+    if (sector) sector.classList.toggle("hydrometcenter-sector-locked", !directionUnlocked);
+    const selected = document.getElementById(`hydrometcenter-chance-${key}`);
+    if (selected) selected.textContent = `${hydrometcenterData.chances[key]}%`;
+    const source = document.getElementById(`hydrometcenter-source-${key}`);
+    if (source) source.textContent = hydrometcenterData.customized[key] ? "Выбрано" : "Естественный шанс";
+    const cap = document.getElementById(`hydrometcenter-max-${key}`);
+    if (cap) cap.textContent = `${maximum}%`;
+    const availableStatus = document.getElementById(`hydrometcenter-available-${key}`);
+    if (availableStatus) availableStatus.textContent = `${available}%`;
+    const slider = document.getElementById(`hydrometcenter-slider-${key}`);
+    if (slider) {
+      slider.min = HYDROMETCENTER_MIN_CHANCE;
+      slider.max = directionUnlocked ? available : HYDROMETCENTER_BASE_CHANCES[key];
+      slider.value = hydrometcenterData.chances[key];
+      slider.disabled = !unlocked || !directionUnlocked;
+      slider.setAttribute("aria-valuetext", !directionUnlocked
+        ? `Естественный шанс ${HYDROMETCENTER_BASE_CHANCES[key]}%. Откройте направление для настройки.`
+        : `${hydrometcenterData.chances[key]}%`);
+    }
+    const buyButton = document.getElementById(`hydrometcenter-buy-${key}`);
+    if (buyButton) {
+      buyButton.hidden = directionUnlocked;
+      buyButton.textContent = `Открыть · ${HYDROMETCENTER_UNLOCK_COST.toLocaleString("ru-RU")} XP`;
+      buyButton.disabled = !unlocked || directionUnlocked || data.xp < HYDROMETCENTER_UNLOCK_COST;
+    }
+  });
+  const normal = document.getElementById("hydrometcenter-normal-chance");
+  if (normal) normal.textContent = `${100 - total}%`;
+  ["normal", "rain", "snow", "autumn", "night"].forEach((key) => {
+    const forecast = document.getElementById(`hydrometcenter-forecast-${key}`);
+    if (forecast) forecast.textContent = `${key === "normal" ? 100 - total : hydrometcenterData.chances[key]}%`;
+  });
+  const totalStatus = document.getElementById("hydrometcenter-total-chance");
+  if (totalStatus) totalStatus.textContent = `${total}% / ${HYDROMETCENTER_TOTAL_LIMIT}%`;
+  const wallet = document.getElementById("hydrometcenter-xp");
+  if (wallet) wallet.textContent = Math.floor(data.xp).toLocaleString("ru-RU");
+  const normalSummary = document.getElementById("hydrometcenter-normal-summary");
+  if (normalSummary) normalSummary.textContent = `${100 - total}%`;
+  const free = document.getElementById("hydrometcenter-free-chance");
+  if (free) free.textContent = `${remaining}%`;
+  const budgetStatus = document.getElementById("hydrometcenter-budget-status");
+  if (budgetStatus) {
+    budgetStatus.textContent = remaining === 0 ? "Лимит исчерпан" : "\u00a0";
+    budgetStatus.style.visibility = remaining === 0 ? "visible" : "hidden";
+  }
+  if (dialog) dialog.classList.toggle("hydrometcenter-limit-full", remaining === 0);
+}
+
+function openHydrometcenterMenu() {
+  if (!(data.lvls.hydrometcenter > 0)) return;
+  const dialog = document.getElementById("hydrometcenter-dialog");
+  if (!dialog || dialog.open) return;
+  hydrometcenterReturnFocus = document.activeElement;
+  updateHydrometcenterMenu();
+  dialog.showModal();
+  if (typeof markSectionVisited === "function") markSectionVisited("weather");
+  if (typeof beginHydrometcenterTutorial === "function") beginHydrometcenterTutorial().catch(error => console.error("Weather tutorial failed", error));
+}
+
+function closeHydrometcenterMenu() {
+  const dialog = document.getElementById("hydrometcenter-dialog");
+  if (dialog?.open) dialog.close();
+  if (hydrometcenterReturnFocus?.getClientRects().length) hydrometcenterReturnFocus.focus();
+}
+
+function initHydrometcenterMenu() {
+  if (!document.getElementById("open-hydrometcenter-btn")) {
+    document.querySelector(".save-game-wrap")?.insertAdjacentHTML("beforeend",
+      '<button type="button" id="open-hydrometcenter-btn" class="start-match-btn hydrometcenter-menu-btn" style="display: none">ГИДРОМЕТЦЕНТР</button>');
+  }
+  if (!document.getElementById("hydrometcenter-dialog")) {
+    document.body.insertAdjacentHTML("beforeend", `<dialog id="hydrometcenter-dialog" aria-labelledby="hydrometcenter-title">
+      <div class="hydrometcenter-compass" aria-label="Регулятор погоды">
+      <header class="hydrometcenter-header">
+        <div><h1 id="hydrometcenter-title">ГИДРОМЕТЦЕНТР</h1><span class="hydrometcenter-eyebrow">ПРОГНОЗ НА ВАШИХ УСЛОВИЯХ</span></div>
+      </header>
+      <div class="hydrometcenter-summary" aria-live="polite">
+        <div><span>Текущий XP</span><b id="hydrometcenter-xp">0</b></div>
+        <div><span>Обычная погода</span><b id="hydrometcenter-normal-summary">100%</b></div>
+        <div><span>Спецпогода</span><b id="hydrometcenter-total-chance">0% / 99%</b></div>
+        <div><span>Свободно</span><b id="hydrometcenter-free-chance">99%</b></div>
+      </div>
+        <section class="hydrometcenter-sun" aria-label="Обычная погода">
+          <span class="hydrometcenter-sun-icon" aria-hidden="true">☀</span>
+          <h2>Обычная погода</h2>
+          <strong id="hydrometcenter-normal-chance">100%</strong>
+          <span class="hydrometcenter-auto">Рассчитывается автоматически</span>
+          <p id="hydrometcenter-budget-status" role="status">Свободный запас для направлений</p>
+        </section>
+        ${HYDROMETCENTER_DIRECTIONS.map(({ key, name }) => `<section id="hydrometcenter-sector-${key}" class="hydrometcenter-sector hydrometcenter-${key}" aria-labelledby="hydrometcenter-name-${key}">
+          <div class="hydrometcenter-sector-heading"><h2 id="hydrometcenter-name-${key}"><span aria-hidden="true">${{ rain: "☂", autumn: "❧", snow: "❄", night: "☾" }[key]}</span> ${name}</h2><span id="hydrometcenter-status-${key}" class="hydrometcenter-status">Закрыто</span></div>
+          <div class="hydrometcenter-selection"><span id="hydrometcenter-source-${key}">Естественный шанс</span><output id="hydrometcenter-chance-${key}" for="hydrometcenter-slider-${key}">${HYDROMETCENTER_BASE_CHANCES[key]}%</output></div>
+          <p id="hydrometcenter-details-${key}" class="hydrometcenter-caps">База: ${HYDROMETCENTER_BASE_CHANCES[key]}%<br>Предел настройки: <b id="hydrometcenter-max-${key}">0%</b><br>Доступно до: <b id="hydrometcenter-available-${key}">0%</b></p>
+          <input id="hydrometcenter-slider-${key}" type="range" min="1" max="${HYDROMETCENTER_BASE_CHANCES[key]}" step="1" value="${HYDROMETCENTER_BASE_CHANCES[key]}" disabled aria-orientation="${key === "night" || key === "snow" ? "vertical" : "horizontal"}" aria-label="Вероятность: ${name}" aria-describedby="hydrometcenter-details-${key}" />
+          <div class="hydrometcenter-purchase-slot"><button type="button" id="hydrometcenter-buy-${key}">Открыть · 250 000 XP</button></div>
+        </section>`).join("")}
+      <figure class="hydrometcenter-presenter">
+        <div class="hydrometcenter-forecast-board">
+          ${[
+            ["normal", "☀️", "Солнце"],
+            ["rain", "🌧️", "Дождь"],
+            ["snow", "🌨️", "Снег"],
+            ["autumn", "🍂", "Осень"],
+            ["night", "🌙", "Ночь"],
+          ].map(([key, icon, name]) => `<div class="hydrometcenter-forecast-row"><span class="hydrometcenter-forecast-icon">${icon}</span><span>${name}</span><b id="hydrometcenter-forecast-${key}"></b></div>`).join("")}
+        </div>
+        <button id="hydrometcenter-presenter-button" type="button" aria-label="Поговорить с прогнозисткой"><img id="hydrometcenter-presenter-image" class="hydrometcenter-presenter-image" src="match/girl/girl_summer.png" alt="Прогнозистка" draggable="false" /></button>
+      </figure>
+      <div class="hydrometcenter-actions">
+      <button type="button" id="close-hydrometcenter-btn">НАЗАД</button>
+      </div>
+      </div>
+    </dialog>`);
+  }
+  document.getElementById("open-hydrometcenter-btn")?.addEventListener("click", openHydrometcenterMenu);
+  document.getElementById("close-hydrometcenter-btn").addEventListener("click", closeHydrometcenterMenu);
+  HYDROMETCENTER_DIRECTIONS.forEach(({ key }) => {
+    document.getElementById(`hydrometcenter-slider-${key}`).addEventListener("input", (event) => setHydrometcenterChance(key, event.target.value));
+    document.getElementById(`hydrometcenter-buy-${key}`).addEventListener("click", () => unlockHydrometcenterDirection(key));
+  });
+  document.getElementById("hydrometcenter-dialog").addEventListener("close", () => {
+    if (hydrometcenterReturnFocus?.getClientRects().length) hydrometcenterReturnFocus.focus();
+  });
+  updateHydrometcenterMenu();
+}
+
 function updateJewelryButton() {
   const btn = document.getElementById("open-jewelry-btn");
   if (!btn) return;
@@ -2889,6 +3445,7 @@ function openJewelryMenu() {
 
   updateJewelryMenu();
   overlay.style.display = "flex";
+  if (typeof markSectionVisited === "function") markSectionVisited("jewelry");
 }
 
 function closeJewelryMenu() {
@@ -2896,6 +3453,7 @@ function closeJewelryMenu() {
   if (!overlay) return;
 
   overlay.style.display = "none";
+  if (typeof scheduleWizardStory === "function") scheduleWizardStory();
 }
 
 function buyJewelryGems(amount) {
@@ -2928,6 +3486,7 @@ function buyJewelryGems(amount) {
 
   data.coins -= totalPrice;
   data.gems += gemAmount;
+  if (typeof recordWizardGemReceipt === "function") recordWizardGemReceipt(gemAmount);
 
   updateUI();
   updateJewelryMenu();
@@ -3015,7 +3574,7 @@ function showCompetitionEnemyCard() {
       <div class="player-card-stats">
         <div class="player-stat-row">
           <span>Сила удара</span>
-          <b>${enemy.stats.power}</b>
+          <b>${getCompetitionEnemyPower(enemy)}</b>
         </div>
 
         <div class="player-stat-row">
@@ -3054,27 +3613,40 @@ function hideCompetitionEnemyCard() {
 
 const SAVE_KEY = "footballJourneySave_v1";
 
-function saveGame() {
+function saveGame(notify = true) {
   try {
+    syncAmuletInventorySlots();
+    syncFootballerAppearances();
     const saveData = {
       data,
       playerSettings,
       matchHistory,
       playerCreated,
       prestigeData,
+      footballSchoolData,
+      footballerAppearances,
+      hydrometcenterData,
+      hydrometcenterPresenterWeather,
+      amuletData,
+      wizardStoryData,
+      wizardRebirthData,
+      ...(typeof sectionVisitData !== "undefined" ? {sectionVisitData} : {}),
+      almanacData,
       savedAt: Date.now(),
     };
 
     localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
 
-    showGameMessage?.(
+    if (notify !== false) showGameMessage?.(
       "✅ ИГРА СОХРАНЕНА",
       "Прогресс, игрок и рекорды успешно сохранены.",
     );
 
     console.log("Игра сохранена");
+    return true;
   } catch (e) {
     console.error("Ошибка сохранения:", e);
+    return false;
   }
 }
 
@@ -3135,6 +3707,38 @@ function loadGame() {
         },
       };
     }
+    footballSchoolData = normalizeFootballSchoolData(saveData.footballSchoolData);
+    hydrometcenterData = normalizeHydrometcenterData(saveData.hydrometcenterData);
+    amuletData = normalizeAmuletData(saveData.amuletData);
+    wizardStoryData = normalizeWizardStoryData(saveData.wizardStoryData, saveData);
+    wizardRebirthData = normalizeWizardRebirthData(saveData.wizardRebirthData, saveData);
+    if (typeof normalizeSectionVisitData === "function") sectionVisitData = normalizeSectionVisitData(saveData.sectionVisitData, saveData);
+    prestigeResetRequired = wizardRebirthData.pendingReset;
+    if (wizardRebirthData.trainingSeen) {
+      amuletData.wizardUnlocked = true;
+      if (wizardRebirthData.reason === "legacy") {
+        wizardStoryData.introductionSeen = true;
+        amuletData.welcomeSeen = true;
+      }
+    }
+    almanacData = normalizeAlmanacData(saveData.almanacData, saveData.matchHistory, saveData.lastNormalMatchWeather, saveData.data);
+    const almanacNotice = document.getElementById("almanac-notice");
+    if (almanacNotice) almanacNotice.hidden = true;
+    if (typeof resetAmuletDiscovery === "function") resetAmuletDiscovery();
+    hydrometcenterPresenterWeather = Object.hasOwn(HYDROMETCENTER_PRESENTER_IMAGES, saveData.hydrometcenterPresenterWeather)
+      ? saveData.hydrometcenterPresenterWeather : "normal";
+    if ((data.lvls.footballSchool || 0) > 0) footballSchoolData.unlocked = true;
+    footballerAppearances = Array.isArray(saveData.footballerAppearances)
+      ? saveData.footballerAppearances.slice(0, 5) : [];
+    restoreGraduateFootballers();
+    if (syncFootballerAppearances()) {
+      // Persist legacy-save migration without changing its progression or showing a save dialog.
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ ...saveData, footballerAppearances }));
+      } catch (error) {
+        console.warn("Не удалось сохранить внешность футболистов", error);
+      }
+    }
     playerCreated = !!saveData.playerCreated;
 
     currentFlagIndex = AVAILABLE_FLAGS.indexOf(playerSettings.country);
@@ -3164,6 +3768,11 @@ function loadGame() {
 }
 
 function mergeSaveData(defaultData, savedData) {
+  const previous = savedData.competition || {};
+  const legacyOrder = !Object.hasOwn(previous.unlocked || {}, "space");
+  const selected = competitionLevels.some(level => level.key === previous.selected) ? previous.selected
+    : legacyOrder && previous.currentLevel === 9 ? "unknown"
+    : competitionLevels[previous.currentLevel]?.key || "spain";
   return {
     ...defaultData,
     ...savedData,
@@ -3171,16 +3780,18 @@ function mergeSaveData(defaultData, savedData) {
     competition: {
       ...defaultData.competition,
       ...(savedData.competition || {}),
+      selected,
+      currentLevel: competitionLevels.findIndex(level => level.key === selected),
 
       unlocked: {
         ...defaultData.competition.unlocked,
         ...(savedData.competition?.unlocked || {}),
+        space: previous.unlocked?.space === true || previous.firstClear?.france === true || previous.unlocked?.unknown === true,
+        unknown: previous.unlocked?.unknown === true || (legacyOrder && previous.firstClear?.france === true),
       },
 
-      firstClear: {
-        ...defaultData.competition.firstClear,
-        ...(savedData.competition?.firstClear || {}),
-      },
+      firstClear: Object.fromEntries(competitionLevels.map(({key}) =>
+        [key, savedData.competition?.firstClear?.[key] === true])),
     },
 
     lvls: {
@@ -3200,7 +3811,19 @@ function mergeSaveData(defaultData, savedData) {
   };
 }
 
+function updateStandVisibility() {
+  const stand = document.querySelector(".field-stand-left");
+  const fanStand = document.querySelector(".field-stand-right");
+  if (stand) stand.hidden = currentMode === "competition" || !(data.lvls.vStand > 0);
+  if (fanStand) {
+    fanStand.hidden = currentMode === "competition" || !(data.lvls.fSec > 0);
+    fanStand.src = isNightMatch() ? "match/fan_stand_night.png" : "match/fan_stand.png";
+  }
+}
+
 function updateUI() {
+  updateStandVisibility();
+  renderFootballers();
   document.getElementById("total-xp").innerText = Math.floor(data.xp);
   document.getElementById("total-coins").innerText = Math.floor(data.coins);
   document.getElementById("total-gems").innerText = Math.floor(data.gems || 0);
@@ -3250,15 +3873,15 @@ function updateUI() {
     if (n.k === "reflex" || n.k === "delay" || n.k === "multiBall")
       canSee = data.lvls.reaction >= 1;
 
-    if (n.k === "footy") canSee = data.lvls.equip >= 1;
+    if (n.k === "footy") canSee = data.lvls.equip >= 1 || data.lvls.footy > 0;
 
     if (n.k === "time") canSee = data.lvls.delay >= 1;
     if (n.k === "timeCoin") canSee = data.lvls.delay >= 1;
     if (n.k === "crystalTime") canSee = data.lvls.time >= 1;
 
     // Правая ветка профессии
-    if (n.k === "reward" || n.k === "footballSchool")
-      canSee = data.lvls.footy >= 1;
+    if (n.k === "reward") canSee = data.lvls.footy >= 1;
+    if (n.k === "footballSchool") canSee = data.lvls.footy >= 1 || data.lvls.footballSchool > 0;
 
     if (n.k === "bigReward" || n.k === "personalReward")
       canSee = data.lvls.reward >= 1;
@@ -3281,6 +3904,7 @@ function updateUI() {
     if (n.k === "specialCrit" || n.k === "freezing")
       canSee = data.lvls.specialReaction >= 1;
     if (n.k === "freezingTime") canSee = data.lvls.freezing >= 1;
+    if (n.k === "hydrometcenter") canSee = canUnlockHydrometcenter() || data.lvls.hydrometcenter > 0;
 
     if (n.k === "goldBall" || n.k === "piggy") canSee = data.lvls.fireBall >= 1;
     if (n.k === "surprisePiggy" || n.k === "shockwave")
@@ -3312,10 +3936,20 @@ function updateUI() {
   updatePlayerCardStats();
   updateCompetitionButton();
   updateJewelryButton();
+  updateFootballSchoolButton();
+  updateFootballSchoolMenu();
 
+  updateHydrometcenterMenu();
+
+  if (typeof checkWizardRebirthUnlocks === "function") checkWizardRebirthUnlocks();
+  if (typeof checkWizardHexUnlock === "function") checkWizardHexUnlock();
   if (typeof updatePrestigeButton === "function") {
     updatePrestigeButton();
   }
+  if (typeof updateWizardUI === "function") updateWizardUI();
+  if (typeof updateInventoryAccess === "function") updateInventoryAccess();
+  if (typeof updateAlmanacMenu === "function") updateAlmanacMenu();
+  if (typeof updateSectionBadges === "function") updateSectionBadges();
 }
 
 function centerTreeOnClickNode() {
@@ -3335,7 +3969,23 @@ function centerTreeOnClickNode() {
   viewport.scrollTop = Math.max(0, targetTop);
 }
 
+// Reuse the ordinary per-level cost growth when restoring permanent footballers.
+function getNextOrdinarySkillCost(cost) {
+  return Math.ceil(cost * 1.8);
+}
+function restoreGraduateFootballers() {
+  if (footballSchoolData.unlocked || Object.values(footballSchoolData.skills).some((learned) => learned === 1)) {
+    footballSchoolData.unlocked = true;
+    data.lvls.footballSchool = 1;
+  }
+  if (footballSchoolData.skills.graduates > 0 && (data.lvls.footy || 0) < 1) {
+    data.lvls.footy++;
+    data.costs.footy = getNextOrdinarySkillCost(data.costs.footy);
+  }
+}
+
 function buy(type, cur) {
+  if (type === "hydrometcenter" && !canUnlockHydrometcenter()) return;
   // 1. Проверка на макс. уровень
   if (data.lvls[type] >= data.max[type]) return;
 
@@ -3370,6 +4020,9 @@ function buy(type, cur) {
   if (data[currencyKey] >= data.costs[type]) {
     data[currencyKey] -= data.costs[type];
     data.lvls[type]++;
+    if (type === "jewelry" && typeof requestWizardRebirthUnlock === "function") requestWizardRebirthUnlock("jewelry");
+    if (type === "footballSchool") footballSchoolData.unlocked = true;
+    if (type === "footy") syncFootballerAppearances();
 
     // Особый рост цены для Реакции
     if (type === "reaction") {
@@ -3386,7 +4039,7 @@ function buy(type, cur) {
         data.costs[type] = reflexCosts[nextIndex];
       }
     } else {
-      data.costs[type] = Math.ceil(data.costs[type] * 1.8);
+      data.costs[type] = getNextOrdinarySkillCost(data.costs[type]);
     }
 
     updateUI();
@@ -3518,6 +4171,8 @@ let sTeleComboGems = 0;
 let techniqueShotInterval = null;
 let techniqueShotActive = false;
 let sTechniqueXP = 0;
+let sFinishingXP = 0;
+let followUpCritPending = false;
 const techniqueShotSpawnPoints = [
   { x: 0.22, y: 0.45, scale: 0.8 },
   { x: 0.29, y: 0.45, scale: 0.8 },
@@ -3908,8 +4563,57 @@ const competitionLevels = [
       cooldown: 3000,
     },
   },
+  {
+    id: 10,
+    key: "space",
+    country: "Космос",
+    name: "Alien",
+    ovr: 105,
+    bg: "competition/space.png",
+    opponent: "competition/alien.png",
+    flag: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='20'%3E%3Crect width='30' height='20' fill='%23271a48'/%3E%3Ccircle cx='15' cy='10' r='6' fill='%2395baff'/%3E%3C/svg%3E",
+    position: {right: 235, bottom: 115, scale: .72},
+    stats: {power: 1, critChance: 0, critMult: 1, speed: .002},
+    special: {name: "UFO atack", abductionName: "UFO abduction", chance: 1,
+      arrivalMs: 3000, eventCheckMs: 3000, abductionChance: 0.5, attackMs: 4000, laserStepMs: 2, laserPower: 1,
+      updateMs: 16, abductionMs: 1000},
+  },
+  {
+    id: 9,
+    key: "unknown",
+    country: "Неопознанная местность",
+    name: "GOAT",
+    ovr: 110,
+    bg: "competition/UnknowLocation.png",
+    opponent: "competition/Goat.png",
+    flag: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='20'%3E%3Crect width='30' height='20' fill='%23586662'/%3E%3Ctext x='15' y='15' text-anchor='middle' fill='white' font-size='15'%3E?%3C/text%3E%3C/svg%3E",
+    position: { right: 230, bottom: 180, scale: 1.56 },
+    stats: { power: 1, critChance: 0, critMult: 1, speed: 1 },
+    special: { name: "Безграничная сила", chance: 0, initialPower: 1 },
+  },
 ];
 let currentNormalFieldType = "normal";
+
+// Shared read-only reward data for match settlement and the Almanac.
+const COMPETITION_FIRST_CLEAR_REWARDS = {
+  spain: { coins: 600, gems: 60 },
+  england: { coins: 800, gems: 80 },
+  netherlands: { coins: 1000, gems: 100 },
+  germany: { coins: 1200, gems: 120 },
+  cameroon: { coins: 1350, gems: 135 },
+  norway: { coins: 1500, gems: 150 },
+  italy: { coins: 2000, gems: 200 },
+  brazil: { coins: 2500, gems: 250 },
+  france: { coins: 3000, gems: 300 },
+  space: { coins: 3500, gems: 350 },
+  unknown: { coins: 0, gems: 0 },
+};
+function claimCompetitionFirstClear(key, isWin) {
+  const reward = COMPETITION_FIRST_CLEAR_REWARDS[key];
+  if (!isWin || !reward || data.competition.firstClear[key] !== false) return {coins: 0, gems: 0};
+  data.competition.firstClear[key] = true;
+  return {coins: reward.coins, gems: reward.gems};
+}
 
 const NORMAL_FIELD_TYPES = {
   normal: {
@@ -3940,13 +4644,15 @@ const NORMAL_FIELD_TYPES = {
 };
 
 function rollNormalFieldType() {
+  if (currentMode === "competition") return "normal";
   const r = Math.random() * 100;
-
-  if (r < 87) return "normal"; // 87%
-  if (r < 97) return "rain"; // 10%
-  if (r < 98) return "night"; // 1%
-  if (r < 99) return "snow"; // 1%
-  return "autumn"; // 1%
+  let threshold = 100 - getHydrometcenterTotalChance();
+  if (r < threshold) return "normal";
+  for (const { key } of HYDROMETCENTER_DIRECTIONS) {
+    threshold += hydrometcenterData.chances[key];
+    if (r < threshold) return key;
+  }
+  return "normal";
 }
 
 function clearNormalFieldClasses(gameScreen) {
@@ -3960,6 +4666,8 @@ function clearNormalFieldClasses(gameScreen) {
 }
 
 function applyMatchModeView() {
+  updateStandVisibility();
+  renderFootballers();
   const gameScreen = document.getElementById("game-screen");
   if (!gameScreen) return;
 
@@ -4018,10 +4726,22 @@ function refreshMatchRuntimeUI() {
   const scoreEl = document.getElementById("current-score");
   const coinsEl = document.getElementById("game-coins");
 
-  let totalNow = sClick + sFriend + sFooty + sTechniqueXP;
+  let totalNow = sClick + sFriend + sFooty + sTechniqueXP + sFinishingXP;
 
   if (scoreEl) scoreEl.innerText = Math.floor(totalNow);
   if (coinsEl) coinsEl.innerText = `🟡 ${Math.floor(sCoins)}`;
+}
+
+// sClick already includes fire/combo/special-crit XP and tele/shock hits.
+// Those extra counters are presentation breakdowns, not additional income.
+function getMatchXPBreakdown() {
+  const fire = Math.max(0, sFireXP - sTeleFireXP - sShockFireXP);
+  const combo = Math.max(0, sComboXP - sTeleComboXP - sShockComboXP);
+  return {
+    player: Math.max(0, sClick - sTeleXP - sShockXP - fire - combo),
+    fire, combo,
+    total: sClick + sFriend + sFooty + sTechniqueXP + sFinishingXP,
+  };
 }
 
 function getAutoClickTarget() {
@@ -4063,10 +4783,100 @@ function showMenuAfterBoot() {
     if (adminUI) adminUI.style.display = "none";
   }
 
+  if (playerCreated && typeof hasPendingRebirthPurchase === "function" && hasPendingRebirthPurchase()) openRebirthScene();
+  if (playerCreated) maybeShowWizardWelcome();
   playMusic("menu");
 }
 
+const AUDIO_SETTINGS_KEY = "footballJourney.audioSettings";
+function initSettingsMenu() {
+  try {
+    const savedDifficulty = localStorage.getItem(DIFFICULTY_SETTINGS_KEY);
+    if (Object.hasOwn(difficultyBallLifeTimes, savedDifficulty)) gameDifficulty = savedDifficulty;
+  } catch (error) { console.warn("Сложность не загружена", error); }
+  updatePlayerCardStats();
+  updateLiveStats();
+  try {
+    const saved = JSON.parse(localStorage.getItem(AUDIO_SETTINGS_KEY) || "null");
+    if (saved) {
+      // Older settings used one music slider for both contexts.
+      if (typeof saved.musicVolume === "number" && Number.isFinite(saved.musicVolume)) {
+        audioSettings.menuMusicVolume = audioSettings.matchMusicVolume = Math.max(0, Math.min(1, saved.musicVolume));
+      }
+      ["masterVolume", "menuMusicVolume", "matchMusicVolume", "soundVolume"].forEach((key) => {
+        if (typeof saved[key] === "number" && Number.isFinite(saved[key])) audioSettings[key] = Math.max(0, Math.min(1, saved[key]));
+      });
+      ["musicEnabled", "soundEnabled"].forEach((key) => {
+        if (typeof saved[key] === "boolean") audioSettings[key] = saved[key];
+      });
+    }
+  } catch (error) { console.warn("Настройки звука не загружены", error); }
+  applyMusicVolume();
+  const dialog = document.getElementById("settings-dialog");
+  const openButton = document.getElementById("boot-settings-btn");
+  if (!dialog || !openButton) return;
+  const settingsTabs = dialog.querySelectorAll("[data-settings-panel]");
+  settingsTabs.forEach((button) => {
+    button.addEventListener("click", () => {
+      settingsTabs.forEach((tab) => {
+        const active = tab === button;
+        tab.setAttribute("aria-pressed", String(active));
+        document.getElementById(tab.dataset.settingsPanel).hidden = !active;
+      });
+    });
+  });
+  const difficultyButtons = dialog.querySelectorAll("[data-difficulty]");
+  function updateDifficultyButtons() {
+    difficultyButtons.forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.difficulty === gameDifficulty));
+    });
+  }
+  updateDifficultyButtons();
+  difficultyButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      if (!Object.hasOwn(difficultyBallLifeTimes, button.dataset.difficulty)) return;
+      gameDifficulty = button.dataset.difficulty;
+      updateDifficultyButtons();
+      updatePlayerCardStats();
+      updateLiveStats();
+      try { localStorage.setItem(DIFFICULTY_SETTINGS_KEY, gameDifficulty); }
+      catch (error) { console.warn("Сложность не сохранена", error); }
+    });
+  });
+  function persist() {
+    try { localStorage.setItem(AUDIO_SETTINGS_KEY, JSON.stringify(audioSettings)); }
+    catch (error) { console.warn("Настройки звука не сохранены", error); }
+  }
+  ["master", "menuMusic", "matchMusic", "sound"].forEach((name) => {
+    const input = document.getElementById(`settings-${name}`);
+    const output = document.getElementById(`settings-${name}-value`);
+    input.value = Math.round(audioSettings[`${name}Volume`] * 10);
+    audioSettings[`${name}Volume`] = Number(input.value) / 10;
+    output.textContent = `${input.value} / 10`;
+    input.addEventListener("input", () => {
+      audioSettings[`${name}Volume`] = Number(input.value) / 10;
+      output.textContent = `${input.value} / 10`;
+      applyMusicVolume();
+      persist();
+    });
+  });
+  applyMusicVolume();
+  ["music", "sound"].forEach((name) => {
+    const input = document.getElementById(`settings-${name}-enabled`);
+    input.checked = audioSettings[`${name}Enabled`];
+    input.addEventListener("change", () => {
+      if (name === "music") setMusicEnabled(input.checked);
+      else setSoundEnabled(input.checked);
+      persist();
+    });
+  });
+  openButton.addEventListener("click", () => dialog.showModal());
+  document.getElementById("menu-settings-btn")?.addEventListener("click", () => dialog.showModal());
+  document.getElementById("close-settings-btn").addEventListener("click", () => dialog.close());
+}
+
 function initBootScreen() {
+  initSettingsMenu();
   const bootStartBtn = document.getElementById("boot-start-btn");
   const bootLoadBtn = document.getElementById("boot-load-btn");
   const menuScreen = document.getElementById("menu-screen");
@@ -4075,10 +4885,7 @@ function initBootScreen() {
     menuScreen.classList.remove("active");
   }
 
-  if (bootLoadBtn && hasSaveGame()) {
-    bootLoadBtn.style.display = "inline-block";
-  }
-
+  if (bootLoadBtn) bootLoadBtn.style.display = hasSaveGame() ? "inline-flex" : "none";
   if (bootStartBtn) {
     bootStartBtn.addEventListener("click", async () => {
       await unlockAudio();
@@ -4106,6 +4913,52 @@ function initBootScreen() {
 
 document.addEventListener("DOMContentLoaded", initBootScreen);
 
+function getPlayerDelayChance() {
+  const bonus = typeof getActiveAmuletBonuses === "function" ? (getActiveAmuletBonuses().delayChance || 0) : 0;
+  return ([0, 0.5, 1, 1.5][data.lvls.delay || 0] || 0) + bonus;
+}
+
+// One source for the dog's actual attacks and displayed combat statistics.
+function getFriendCombatStats() {
+  if (!(data.lvls.friend > 0)) return { power: 0, critChance: 0, critMultiplier: 3, intervalMs: 0 };
+  const skills = typeof prestigeData !== "undefined" ? prestigeData.skills : {};
+  const amulets = typeof getActiveAmuletBonuses === "function" ? getActiveAmuletBonuses() : {};
+  const night = isNightMatch();
+  const hasCrit = (data.lvls.fCrit || 0) > 0;
+  const power = (data.lvls.friend + (data.lvls.friendPower || 0) * 2 +
+    ([0, 3, 7, 12][skills.dogPower || 0] || 0)) * (night ? 2 : 1);
+  const critChance = night ? 100 :
+    (hasCrit ? data.lvls.fCrit * 5 + (skills.dogCritChance || 0) * 5 : 0) + (amulets.dogCritChance || 0);
+  const critMultiplier = 3 + (hasCrit || night ? (skills.dogCritPower || 0) : 0) +
+    (amulets.dogCritMultiplier || 0);
+  let ticks = 10 - (data.lvls.friendSpeed || 0);
+  if ((skills.madDog || 0) > 0) ticks -= 2;
+  if (isRainMatch()) ticks = Math.ceil(ticks / 2);
+  if (night) ticks = Math.ceil(ticks / 2);
+  if (typeof isCameroonRoarActive === "function" && isCameroonRoarActive()) ticks *= 2;
+  const minimum = typeof AMULET_CONFIG !== "undefined" ? AMULET_CONFIG.bonuses.beast.minimumIntervalMs : 100;
+  const intervalMs = Math.max(minimum, ticks * 100 - (amulets.dogIntervalReductionMs || 0));
+  return { power, critChance, critMultiplier, intervalMs };
+}
+
+// Shared by player hits and UI; Перерождение gates remain tied to ordinary skills.
+function getPlayerCritStats() {
+  const skills = typeof prestigeData !== "undefined" ? prestigeData.skills : {};
+  const amulets = typeof getActiveAmuletBonuses === "function" ? getActiveAmuletBonuses() : {};
+  const hasCrit = (data.lvls.crit || 0) > 0;
+  const hasSpecialCrit = (data.lvls.specialCrit || 0) > 0;
+  const snow = isSnowMatch();
+  const chance = snow ? 100 :
+    (hasCrit ? data.lvls.crit * 2 + (skills.playerCritChance || 0) * 2 : 0) +
+    (amulets.playerCritChance || 0);
+  const prestigePower = hasCrit || snow ? (skills.playerCritPower || 0) : 0;
+  const baseMultiplier = 3 + prestigePower + (amulets.playerCritMultiplier || 0);
+  const specialChance = (hasSpecialCrit
+    ? ([0, 5, 10, 15][data.lvls.specialCrit] || 0) + (skills.playerCritChance || 0) * 5 : 0) +
+    (amulets.playerSpecialCritChance || 0);
+  return { chance, multiplier: isRainMatch() ? baseMultiplier * 2 : baseMultiplier, specialChance };
+}
+
 function getPlayerKickPower() {
   const equipBonuses = [0, 2, 5, 10];
   const prestigeSkills =
@@ -4118,7 +4971,8 @@ function getPlayerKickPower() {
     prestigePowerBonuses[prestigeSkills.playerPower || 0] || 0;
 
   return (
-    data.lvls.click + (equipBonuses[data.lvls.equip] || 0) + prestigePlayerPower
+    data.lvls.click + (equipBonuses[data.lvls.equip] || 0) + prestigePlayerPower +
+    (footballSchoolData.skills.leaderPlay > 0 ? (data.lvls.footy || 0) : 0)
   );
 }
 function getFootballerPowerPerSecond() {
@@ -4131,8 +4985,8 @@ function getFootballerPowerPerSecond() {
       ? getPlayerKickPower()
       : data.lvls.click || 0;
 
-  const baseXpPerFootballer = 5;
-  const playerPowerShare = 0.1;
+  const baseXpPerFootballer = 10;
+  const playerPowerShare = footballSchoolData.skills.teamwork > 0 ? 0.2 : 0.1;
 
   const xpPerFootballer = baseXpPerFootballer + playerPower * playerPowerShare;
 
@@ -4226,16 +5080,20 @@ function triggerTechniqueShot() {
 // ================================
 
 function getFreezingChance() {
-  return [0, 1, 2, 3][data.lvls.freezing || 0] || 0;
+  const bonus = typeof getActiveAmuletBonuses === "function" ? (getActiveAmuletBonuses().freezingChance || 0) : 0;
+  return ([0, 1, 2, 3][data.lvls.freezing || 0] || 0) + bonus;
 }
 function getFreezingTimeBonus() {
-  return [250, 500, 750, 1000][data.lvls.freezingTime || 0] || 250;
+  const baseTime = (data.lvls.freezing || 0) > 0
+    ? ([250, 500, 750, 1000][data.lvls.freezingTime || 0] || 250) : 250;
+  const bonus = typeof getActiveAmuletBonuses === "function" ? (getActiveAmuletBonuses().freezingTimeMs || 0) : 0;
+  return baseTime + bonus;
 }
 function applyFreezing(target, event) {
   if (!target) return;
-  if ((data.lvls.freezing || 0) <= 0) return;
 
   const chance = getFreezingChance();
+  if (chance <= 0) return;
   if (Math.random() * 100 >= chance) return;
   playSound(sounds.freeze, 0.18, false);
 
@@ -4379,6 +5237,10 @@ function getCloneChance() {
 function getTelekinesisChance() {
   return [0, 10, 20, 30][data.lvls.telekinesis || 0] || 0;
 }
+function getTelekinesisPower() {
+  const bonus = typeof getActiveAmuletBonuses === "function" ? (getActiveAmuletBonuses().telekinesisPowerPercent || 0) : 0;
+  return getPlayerKickPower() * (100 + bonus) / 100;
+}
 function getTelekinesisTargets(excludedElement = null) {
   const targets = [];
 
@@ -4429,7 +5291,7 @@ function getTelekinesisTargets(excludedElement = null) {
   return targets;
 }
 function getHemisphereChance() {
-  const lvl = prestigeData?.skills?.hemisphere || 0;
+  const lvl = typeof prestigeData !== "undefined" ? (prestigeData?.skills?.hemisphere || 0) : 0;
   return [0, 15, 30][lvl] || 0;
 }
 
@@ -4481,7 +5343,7 @@ function applyTelekinesisHitToTarget(target) {
   playSound(sounds.telekinesis, 0.15, false);
   playTelekinesisImpact(target);
 
-  let p = getPlayerKickPower();
+  let p = getTelekinesisPower();
 
   spawnFloatingText("TELE HIT", targetPos.x, targetPos.y - 25, "tele");
 
@@ -5101,6 +5963,7 @@ function startReflex() {
 
     handleKick({
       currentTarget: target,
+      isAutomatic: true,
       clientX: mouseX,
       clientY: mouseY,
     });
@@ -5121,8 +5984,22 @@ document.addEventListener("mousemove", (e) => {
 // GAME START
 // =================================
 
+let matchSettlementDone = true;
 function startGame(mode = "normal") {
+  if (typeof prestigeResetRequired !== "undefined" && prestigeResetRequired) {
+    showGameMessage("ПЕРЕРОЖДЕНИЕ", "Завершите Перерождение в подвале, чтобы продолжить игру.");
+    return;
+  }
+  if (typeof hideAlmanacNotice === "function") hideAlmanacNotice();
+  matchSettlementDone = false;
+  resetAmuletMatchRewards();
+  document.querySelectorAll(".footballer-income").forEach((label) => label.remove());
+  followUpCritPending = false;
+  const firstMainBall = document.getElementById("ball");
+  if (firstMainBall) delete firstMainBall.dataset.rehearsedMove;
+  if (typeof resetPlayerMovement === "function") resetPlayerMovement();
   currentMode = mode;
+  if (mode === "competition") data.competition.currentLevel = getCompetitionIndexByKey(data.competition.selected || "spain");
 
   if (mode === "normal") {
     currentNormalFieldType = rollNormalFieldType();
@@ -5130,6 +6007,7 @@ function startGame(mode = "normal") {
     currentNormalFieldType = "normal";
   }
   sTechniqueXP = 0;
+  sFinishingXP = 0;
   if (mode === "normal") {
     startTechniqueShotEvent();
   } else {
@@ -5302,7 +6180,7 @@ function startGame(mode = "normal") {
   currentMainBallIndex = -1;
   currentExtraBallIndexes = [];
 
-  let viewerCapacity = (data.lvls.viewer || 0) + (data.lvls.vStand || 0) * 10;
+  let viewerCapacity = getViewerCapacity();
   let viewerChance = 30 + ([0, 10, 20, 30][data.lvls.adCampaign || 0] || 0);
 
   actualViewerCount = 0;
@@ -5324,8 +6202,14 @@ function startGame(mode = "normal") {
   }
 
   updateMultiBalls();
+  if (mainBall && (footballSchoolData.skills.rehearsedMove || 0) > 0) {
+    mainBall.dataset.rehearsedMove = "1";
+  }
 
   scheduleMainBallMove(getMainBallLifeTime());
+
+  updatePlayerCardStats();
+  updateLiveStats();
 
   extraBallSpawnInterval = setInterval(() => {
     trySpawnExtraBall();
@@ -5386,73 +6270,55 @@ function startGame(mode = "normal") {
 
   let friendXpForSearchGem = 0;
   let friendTickCounter = 0;
+  let footballerTickCounter = 0;
+  let footballerCombinationActive = false;
+  let footballerVisualXp = [];
 
   aInt = setInterval(() => {
     // 1. Футболисты
-    const footyPowerPerSecond = getFootballerPowerPerSecond();
-    const footyPowerPerTick = footyPowerPerSecond / 10;
-    sFooty += footyPowerPerTick;
+    if (currentMode !== "competition" && data.lvls.footy > 0) {
+      if (footballerTickCounter === 0) {
+        const combinationChance = footballSchoolData.skills.combinationPlay > 0 ? 0.06 : 0;
+        footballerCombinationActive = combinationChance > 0 && Math.random() < combinationChance;
+      }
+      const footyPowerPerSecond = getFootballerPowerPerSecond();
+      if (footballerCombinationActive) {
+        const xpPerFootballer = footyPowerPerSecond / data.lvls.footy;
+        const combinationMultiplier = 2 ** data.lvls.footy - 1;
+        sFooty += xpPerFootballer * combinationMultiplier / 10;
+      } else {
+        sFooty += footyPowerPerSecond / 10;
+      }
+      // Display only: aggregate each footballer's actual tick income for one second.
+      const visualCount = Math.min(data.lvls.footy, FOOTBALLER_POSITIONS.length);
+      const visualXpPerTick = footyPowerPerSecond / data.lvls.footy / 10;
+      for (let index = 0; index < visualCount; index++) {
+        const multiplier = footballerCombinationActive ? 2 ** index : 1;
+        footballerVisualXp[index] = (footballerVisualXp[index] || 0) + visualXpPerTick * multiplier;
+      }
+      footballerTickCounter = (footballerTickCounter + 1) % 10;
+      if (footballerTickCounter === 0) {
+        showFootballerIncome(footballerVisualXp, footballerCombinationActive);
+        footballerVisualXp = [];
+      }
+    }
 
-    // 2. Друг (удар ровно 1 раз в секунду)
-    if (data.lvls.friend > 0) {
+    // Temporary abduction suspends combat/resources without changing ownership.
+    if (data.lvls.friend > 0 && !(typeof isSpaceFriendAbducted === "function" && isSpaceFriendAbducted())) {
       friendTickCounter++;
 
-      const baseTicks = 10;
-      const bonus = getFriendSpeedBonusTicks();
-
-      let neededTicks = baseTicks - bonus;
-
-      if ((prestigeData?.skills?.madDog || 0) > 0) {
-        neededTicks -= 2;
-      }
-      if (isRainMatch()) {
-        neededTicks = Math.ceil(neededTicks / 2);
-      }
-      if (isNightMatch()) {
-        neededTicks = Math.ceil(neededTicks / 2);
-      }
-      if (
-        typeof isCameroonRoarActive === "function" &&
-        isCameroonRoarActive()
-      ) {
-        neededTicks *= 2;
-      }
-
-      if (neededTicks < 1) neededTicks = 1;
+      const friendStats = getFriendCombatStats();
+      const neededTicks = friendStats.intervalMs / 100;
 
       if (friendTickCounter >= neededTicks) {
-        const dogPowerBonuses = [0, 3, 7, 12];
-
-        let fPower =
-          data.lvls.friend +
-          (data.lvls.friendPower || 0) * 2 +
-          (dogPowerBonuses[prestigeData?.skills?.dogPower || 0] || 0);
-        if (isNightMatch()) {
-          fPower *= 2;
-        }
+        let fPower = friendStats.power;
 
         let isFriendCrit = false;
         let gotCoin = false;
         let coinAmt = 1;
 
-        const hasFriendCritSkill = (data.lvls.fCrit || 0) > 0;
-
-        const dogCritChanceBonus = hasFriendCritSkill
-          ? (prestigeData?.skills?.dogCritChance || 0) * 5
-          : 0;
-
-        const dogCritPowerBonus =
-          hasFriendCritSkill || isNightMatch()
-            ? prestigeData?.skills?.dogCritPower || 0
-            : 0;
-
-        const friendCritChance = isNightMatch()
-          ? 100
-          : hasFriendCritSkill
-            ? (data.lvls.fCrit || 0) * 5 + dogCritChanceBonus
-            : 0;
-
-        const friendCritMultiplier = 3 + dogCritPowerBonus;
+        const friendCritChance = friendStats.critChance;
+        const friendCritMultiplier = friendStats.critMultiplier;
 
         // ПРОВЕРКА КРИТА ДРУГА
         if (friendCritChance > 0 && Math.random() * 100 < friendCritChance) {
@@ -5539,11 +6405,7 @@ function startGame(mode = "normal") {
     } else {
       friendTickCounter = 0;
     }
-    function getFriendSpeedBonusTicks() {
-      return data.lvls.friendSpeed || 0; // 1 уровень = -1 тик
-    }
-
-    let totalNow = sClick + sFriend + sFooty + sTechniqueXP;
+    let totalNow = sClick + sFriend + sFooty + sTechniqueXP + sFinishingXP;
     document.getElementById("current-score").innerText = Math.floor(totalNow);
   }, 100);
   updateCompetitionHud();
@@ -5573,6 +6435,12 @@ function handleKick(event) {
     return;
   }
 
+  // Movement is optional presentation; it must never block the existing hit.
+  if (typeof showPlayerBallMovement === "function") {
+    try { showPlayerBallMovement(clickedBall); }
+    catch (error) { console.warn("Player movement visual failed", error); }
+  }
+
   const isSpecialBall =
     ballType === "gold" ||
     ballType === "fire" ||
@@ -5588,30 +6456,18 @@ function handleKick(event) {
   let isCrit = false;
   let isSuperCrit = false;
 
-  const hasCritSkill = (data.lvls.crit || 0) > 0;
-  const forceSnowCrit = isSnowMatch();
+  const playerCritStats = getPlayerCritStats();
+  const critChance = playerCritStats.chance;
+  const critMultiplier = playerCritStats.multiplier;
 
-  const prestigeCritChance = hasCritSkill
-    ? (prestigeData?.skills?.playerCritChance || 0) * 2
-    : 0;
+  const hasFollowUp = (footballSchoolData.skills.followUp || 0) > 0;
+  const guaranteedFollowUpCrit = hasFollowUp && followUpCritPending;
+  followUpCritPending = false;
+  const randomPlayerCrit = !guaranteedFollowUpCrit && critChance > 0 &&
+    Math.random() * 100 < critChance;
+  if (hasFollowUp && randomPlayerCrit) followUpCritPending = true;
 
-  const critChance = forceSnowCrit
-    ? 100
-    : hasCritSkill
-      ? (data.lvls.crit || 0) * 2 + prestigeCritChance
-      : 0;
-
-  const prestigeCritPower =
-    hasCritSkill || forceSnowCrit
-      ? prestigeData?.skills?.playerCritPower || 0
-      : 0;
-
-  const baseCritMultiplier = 3 + prestigeCritPower;
-  const critMultiplier = isRainMatch()
-    ? baseCritMultiplier * 2
-    : baseCritMultiplier;
-
-  if (critChance > 0 && Math.random() * 100 < critChance) {
+  if (guaranteedFollowUpCrit || randomPlayerCrit) {
     p *= critMultiplier;
     isCrit = true;
 
@@ -5689,7 +6545,7 @@ function handleKick(event) {
 
     const scoreEl = document.getElementById("current-score");
     const coinsEl = document.getElementById("game-coins");
-    let totalNow = sClick + sFriend + sFooty + sTechniqueXP;
+    let totalNow = sClick + sFriend + sFooty + sTechniqueXP + sFinishingXP;
 
     if (scoreEl) scoreEl.innerText = Math.floor(totalNow);
     if (coinsEl) coinsEl.innerText = `🟡 ${Math.floor(sCoins)}`;
@@ -5836,7 +6692,7 @@ function handleKick(event) {
 
     const scoreEl = document.getElementById("current-score");
     const coinsEl = document.getElementById("game-coins");
-    let totalNow = sClick + sFriend + sFooty + sTechniqueXP;
+    let totalNow = sClick + sFriend + sFooty + sTechniqueXP + sFinishingXP;
 
     if (scoreEl) scoreEl.innerText = Math.floor(totalNow);
     if (coinsEl) coinsEl.innerText = `🟡 ${Math.floor(sCoins)}`;
@@ -5914,16 +6770,13 @@ function handleKick(event) {
     return;
   }
 
+  const rehearsedMoveHit = clickedBall?.id === "ball" &&
+    clickedBall.dataset.rehearsedMove === "1";
+  const xpBeforeSpecial = { ball: sBallXP, fire: sFireXP, combo: sComboXP, crit: sSpecialCritXP };
   let isSpecialCrit = false;
 
-  if (isSpecialBall && data.lvls.specialCrit > 0) {
-    const specialCritChances = [0, 5, 10, 15];
-
-    const prestigeBonus = (prestigeData.skills.playerCritChance || 0) * 5;
-
-    const specialCritChance =
-      (specialCritChances[data.lvls.specialCrit] || 0) + prestigeBonus;
-
+  if (isSpecialBall && playerCritStats.specialChance > 0) {
+    const specialCritChance = playerCritStats.specialChance;
     if (Math.random() * 100 < specialCritChance) {
       const oldP = p;
       p *= 3;
@@ -6040,7 +6893,7 @@ function handleKick(event) {
     }
   }
 
-  if (Math.random() * 100 < [0, 0.5, 1, 1.5][data.lvls.delay]) {
+  if (Math.random() * 100 < getPlayerDelayChance()) {
     curMs += 1000;
 
     spawnFloatingText("+1", event.clientX + 20, event.clientY + 40, "time");
@@ -6064,6 +6917,14 @@ function handleKick(event) {
       setTimeout(() => b.classList.remove("show-bonus"), 500);
     }
   }
+  // XP only: reward currencies above retain the original kick power.
+  if (rehearsedMoveHit) {
+    p *= 2;
+    sBallXP += sBallXP - xpBeforeSpecial.ball;
+    sFireXP += sFireXP - xpBeforeSpecial.fire;
+    sComboXP += sComboXP - xpBeforeSpecial.combo;
+    sSpecialCritXP += sSpecialCritXP - xpBeforeSpecial.crit;
+  }
   console.log("HIT:", ballType, "POWER:", p);
 
   if (typeof tryItalianBlock === "function" && tryItalianBlock(p, event)) {
@@ -6075,9 +6936,12 @@ function handleKick(event) {
     // контратака
   } else {
     sClick += p;
+    if (clickedBall && (clickedBall.id === "ball" || clickedBall.classList.contains("extra-ball"))) {
+      clickedBall.dataset.lastPlayerHitXP = String(p);
+    }
   }
 
-  let totalNow = sClick + sFriend + sFooty + sTechniqueXP;
+  let totalNow = sClick + sFriend + sFooty + sTechniqueXP + sFinishingXP;
 
   if (totalNow < 0) totalNow = 0;
 
@@ -6154,6 +7018,11 @@ function hideEl(id) {
 // ================================
 
 function stopGame() {
+  if (matchSettlementDone) return;
+  matchSettlementDone = true;
+  if (typeof resetPlayerMovement === "function") resetPlayerMovement();
+  if (typeof settleSpaceCompetition === "function") settleSpaceCompetition();
+  document.querySelectorAll(".footballer-income").forEach((label) => label.remove());
   stopCompetitionEnemy();
   clearTimeout(mainBallMoveTimeout);
   clearInterval(ballMoveInterval);
@@ -6215,7 +7084,7 @@ function stopGame() {
   if (viewersContainer) viewersContainer.innerHTML = "";
 
   let vC = actualViewerCount || 0;
-  let fC = (data.lvls.fan || 0) + (data.lvls.fSec || 0) * 10;
+  let fC = getFanCount();
   let totalPeople = vC + fC;
 
   if (currentMode === "competition" || isNightMatch()) {
@@ -6271,7 +7140,8 @@ function stopGame() {
     }
   }
 
-  let totalXP = Math.floor(sClick + sFriend + sFooty + sBallXP + sTechniqueXP);
+  const xpBreakdown = getMatchXPBreakdown();
+  let totalXP = Math.floor(xpBreakdown.total);
 
   if (currentMode === "competition") {
     const playerScore = Math.floor(getCompetitionPlayerScore());
@@ -6324,44 +7194,35 @@ function stopGame() {
     }
 
     const isWin = playerScore > enemyScore;
+    if (playerScore < enemyScore && typeof requestWizardRebirthUnlock === "function") requestWizardRebirthUnlock("defeat");
 
     let clearBonusCoins = 0;
     let clearBonusGems = 0;
 
     const selectedOpponent = data.competition.selected || "spain";
 
-    const firstClearBonuses = {
-      spain: { coins: 600, gems: 60 },
-      england: { coins: 800, gems: 80 },
-      netherlands: { coins: 1000, gems: 100 },
-      germany: { coins: 1200, gems: 120 },
-      cameroon: { coins: 1350, gems: 135 },
-      norway: { coins: 1500, gems: 150 },
-      italy: { coins: 2000, gems: 200 },
-      brazil: { coins: 2500, gems: 250 },
-      france: { coins: 3000, gems: 300 },
-    };
+    const firstClearBonus = claimCompetitionFirstClear(selectedOpponent, isWin);
+    clearBonusCoins = firstClearBonus.coins;
+    clearBonusGems = firstClearBonus.gems;
+    rewardCoins += clearBonusCoins;
+    rewardGems += clearBonusGems;
 
-    if (
-      isWin &&
-      data.competition.firstClear &&
-      data.competition.firstClear[selectedOpponent] === false
-    ) {
-      const bonus =
-        firstClearBonuses[selectedOpponent] || firstClearBonuses.england;
-
-      clearBonusCoins = bonus.coins;
-      clearBonusGems = bonus.gems;
-
-      rewardCoins += clearBonusCoins;
-      rewardGems += clearBonusGems;
-
-      data.competition.firstClear[selectedOpponent] = true;
+    const competitionAmuletBonus = getAmuletMatchRewardBonus(rewardXP, rewardCoins, currentMode);
+    rewardXP += competitionAmuletBonus.xp;
+    rewardCoins += competitionAmuletBonus.coins;
+    const amuletRewards = document.getElementById("competition-amulet-bonuses");
+    if (amuletRewards) {
+      amuletRewards.hidden = !competitionAmuletBonus.xp && !competitionAmuletBonus.coins;
+      amuletRewards.textContent = [
+        competitionAmuletBonus.xp ? `Амулет профессионала: +${competitionAmuletBonus.xp} XP` : "",
+        competitionAmuletBonus.coins ? `Амулет богатства: +${competitionAmuletBonus.coins} монет` : "",
+      ].filter(Boolean).join(" · ");
     }
 
     data.xp += rewardXP;
     data.coins += rewardCoins;
     data.gems += rewardGems;
+  if (typeof recordWizardGemReceipt === "function") recordWizardGemReceipt(rewardGems);
 
     const clearBonusBlock = document.getElementById("competition-clear-bonus");
 
@@ -6429,6 +7290,8 @@ function stopGame() {
         if (selected === "brazil") {
           data.competition.unlocked.france = true;
         }
+        if (selected === "france") data.competition.unlocked.space = true;
+        if (selected === "space") data.competition.unlocked.unknown = true;
       } else if (playerScore < enemyScore) {
         title.innerText = "❌ ПОРАЖЕНИЕ";
         title.style.color = "#e74c3c";
@@ -6438,6 +7301,7 @@ function stopGame() {
       }
     }
 
+    recordAlmanacCompetition(selectedOpponent, isWin);
     if (overlay) overlay.style.display = "flex";
 
     updateUI();
@@ -6458,11 +7322,13 @@ function stopGame() {
     totalMatchCoins += recordBonusCoins;
   }
 
-  const pureClickXP = Math.max(0, sClick - sTeleXP - sShockXP);
+  const amuletRewardBonus = getAmuletMatchRewardBonus(totalXP, totalMatchCoins, currentMode);
+  totalXP += amuletRewardBonus.xp;
+  totalMatchCoins += amuletRewardBonus.coins;
 
-  const pureFireXP = Math.max(0, sFireXP - sTeleFireXP - sShockFireXP);
-
-  const pureComboXP = Math.max(0, sComboXP - sTeleComboXP - sShockComboXP);
+  const pureClickXP = xpBreakdown.player;
+  const pureFireXP = xpBreakdown.fire;
+  const pureComboXP = xpBreakdown.combo;
 
   const pureGoldCoins = Math.max(
     0,
@@ -6496,6 +7362,9 @@ function stopGame() {
   }
 
   setVal("res-xp-total", totalXP);
+  setVal("res-xp-amulet-professional", amuletRewardBonus.xp);
+  if (amuletRewardBonus.xp > 0) showEl("row-res-amulet-professional");
+  else hideEl("row-res-amulet-professional");
   setVal("res-xp-click", Math.floor(pureClickXP));
   setVal("res-xp-friend", Math.floor(sFriend));
   setVal("res-xp-footy", Math.floor(sFooty));
@@ -6504,8 +7373,14 @@ function stopGame() {
   setVal("res-xp-tele", Math.floor(sTeleXP));
   setVal("res-xp-shock", Math.floor(sShockXP));
   setVal("res-xp-technique", Math.floor(sTechniqueXP));
+  setVal("res-xp-finishing", Math.floor(sFinishingXP));
 
   setVal("res-coin-total", totalMatchCoins);
+  setVal("res-coin-amulet-wealth", amuletRewardBonus.coins);
+  if (amuletRewardBonus.coins > 0) {
+    showEl("row-res-amulet-wealth");
+    showEl("summary-coin-col", "block");
+  } else hideEl("row-res-amulet-wealth");
   setVal("res-coin-base", cBase);
   setVal("res-coin-luck", Math.floor(sLuckCoins));
   setVal("res-coin-midas", Math.floor(sMidasCoins));
@@ -6534,6 +7409,7 @@ function stopGame() {
   data.xp += totalXP;
   data.coins += totalMatchCoins;
   data.gems += totalMatchGems;
+  if (typeof recordWizardGemReceipt === "function") recordWizardGemReceipt(totalMatchGems);
   updateUI();
 
   if (pureFireXP > 0) showEl("row-res-fire-xp");
@@ -6543,6 +7419,7 @@ function stopGame() {
   if (sTeleXP > 0) showEl("row-res-tele-xp");
   if (sShockXP > 0) showEl("row-res-shock-xp");
   if (sTechniqueXP > 0) showEl("row-res-technique-xp");
+  if (sFinishingXP > 0) showEl("row-res-finishing-xp");
 
   if (data.lvls.viewer > 0 || data.lvls.vStand > 0 || data.lvls.fan > 0) {
     showEl("summary-coin-col", "block");
@@ -6633,12 +7510,16 @@ function stopGame() {
   }
 
   registerMatchResults();
+  recordAlmanacMatch(currentMode, currentNormalFieldType);
+  awardMatchAmulets(currentMode, currentNormalFieldType);
 }
 function closeSummary() {
   document.getElementById("summary-overlay").style.display = "none";
 
   // Сбрасываем видимость всех динамических строк
   const idsToHide = [
+    "row-res-amulet-professional",
+    "row-res-amulet-wealth",
     "summary-coin-col",
     "summary-gem-col",
     "row-res-base",
@@ -6665,6 +7546,7 @@ function closeSummary() {
     "row-res-gem-piggy",
     "row-res-tele-xp",
     "row-res-technique-xp",
+    "row-res-finishing-xp",
     "row-res-tele-coin",
     "row-res-tele-gem",
     "row-res-shock-xp",
@@ -6691,6 +7573,7 @@ function closeSummary() {
   hideCompetitionEnemyCard();
   updatePitbullVisibility();
   updateUI();
+  maybeShowWizardWelcome();
 }
 
 function fmt(ms) {
@@ -6702,11 +7585,11 @@ function fmt(ms) {
 }
 
 function getExpectedIncome() {
-  const viewerCapacity = (data.lvls.viewer || 0) + (data.lvls.vStand || 0) * 10;
+  const viewerCapacity = getViewerCapacity();
   const viewerChance = 30 + ([0, 10, 20, 30][data.lvls.adCampaign || 0] || 0);
 
   const expectedViewers = viewerCapacity * (viewerChance / 100);
-  const fans = (data.lvls.fan || 0) + (data.lvls.fSec || 0) * 10;
+  const fans = getFanCount();
   const expectedPeople = fans + expectedViewers;
 
   // Билеты
@@ -6724,11 +7607,11 @@ function getExpectedIncome() {
 }
 
 function getExpectedPeople() {
-  const viewerCapacity = (data.lvls.viewer || 0) + (data.lvls.vStand || 0) * 10;
+  const viewerCapacity = getViewerCapacity();
   const viewerChance = 30 + ([0, 10, 20, 30][data.lvls.adCampaign || 0] || 0);
 
   const expectedViewers = viewerCapacity * (viewerChance / 100);
-  const fans = (data.lvls.fan || 0) + (data.lvls.fSec || 0) * 10;
+  const fans = getFanCount();
 
   return Math.round(fans + expectedViewers);
 }
@@ -6751,46 +7634,21 @@ function updateLiveStats() {
       ? getPlayerKickPower()
       : data.lvls.click;
 
-  const prestigeReactionBonus = (prestigeSkills.superReaction || 0) * 0.25;
+  const ballLifeVal = (getMainBallLifeTime() / 1000).toFixed(2) + "с";
+  const specialBallLifeVal = (getExtraBallLifeTime() / 1000).toFixed(2) + "с";
 
-  const ballLifeVal =
-    (0.75 + (data.lvls.reaction || 0) * 0.25 + prestigeReactionBonus).toFixed(
-      2,
-    ) + "с";
+  const critStats = getPlayerCritStats();
+  const critVal = `${critStats.chance}%`;
 
-  const specialBallLifeVal =
-    (
-      0.75 +
-      (data.lvls.specialReaction || 0) * 0.25 +
-      prestigeReactionBonus
-    ).toFixed(2) + "с";
+  const delayVal = formatDisplayNumber(getPlayerDelayChance()) + "%";
 
-  const hasCritSkill = (data.lvls.crit || 0) > 0;
-
-  const prestigeCritChance = hasCritSkill
-    ? (prestigeSkills.playerCritChance || 0) * 2
-    : 0;
-
-  const critVal = hasCritSkill
-    ? (data.lvls.crit || 0) * 2 + prestigeCritChance + "%"
-    : "0%";
-
-  const delayVal = [0, 0.5, 1, 2][data.lvls.delay] + "%";
-
-  const hasSpecialCritSkill = (data.lvls.specialCrit || 0) > 0;
-
-  const prestigeSpecialCrit = hasSpecialCritSkill
-    ? (prestigeSkills.playerCritChance || 0) * 5
-    : 0;
-
-  const specialCritVal = hasSpecialCritSkill
-    ? ([0, 5, 10, 15][data.lvls.specialCrit || 0] || 0) +
-      prestigeSpecialCrit +
-      "%"
-    : "0%";
+  const specialCritVal = `${critStats.specialChance}%`;
 
   const peopleVal = "~" + getExpectedPeople();
-  const incomeVal = "~" + getExpectedIncome();
+  const expectedIncome = getExpectedIncome();
+  const incomeBonus = typeof getActiveAmuletBonuses === "function"
+    ? (getActiveAmuletBonuses().finalCoinPercent || 0) : 0;
+  const incomeVal = "~" + (expectedIncome + Math.floor(expectedIncome * incomeBonus / 100));
 
   const topBoxLeft = document.getElementById("top-box-left");
   const topBoxMiddle = document.getElementById("top-box-middle");
@@ -6816,9 +7674,9 @@ function updateLiveStats() {
   const peopleEl = document.getElementById("top-stat-people");
   const incomeEl = document.getElementById("top-stat-income");
 
-  if (damageEl) damageEl.innerText = damageVal;
+  if (damageEl) damageEl.innerText = formatDisplayNumber(damageVal);
   if (ballLifeEl) ballLifeEl.innerText = ballLifeVal;
-  if (teamEl) teamEl.innerText = teamVal;
+  if (teamEl) teamEl.innerText = formatDisplayNumber(teamVal);
   if (critEl) critEl.innerText = critVal;
   if (delayEl) delayEl.innerText = delayVal;
   if (peopleEl) peopleEl.innerText = peopleVal;
@@ -6853,7 +7711,7 @@ function updateLiveStats() {
   let showMiddle = false;
 
   if (rowTopCrit) {
-    const show = (data.lvls.crit || 0) > 0;
+    const show = critStats.chance > 0;
 
     rowTopCrit.style.display = show ? "block" : "none";
     if (show) showMiddle = true;
@@ -6867,7 +7725,7 @@ function updateLiveStats() {
   }
 
   if (rowTopDelay) {
-    const show = data.lvls.delay > 0;
+    const show = getPlayerDelayChance() > 0;
     rowTopDelay.style.display = show ? "block" : "none";
     if (show) showMiddle = true;
   }
@@ -6876,8 +7734,8 @@ function updateLiveStats() {
     topBoxMiddle.style.display = showMiddle ? "block" : "none";
   }
 
-  // Правый блок — только когда открыта экономика людей
-  const showRight =
+  // The right block can also show an amulet's special crit without audience skills.
+  const showAudience =
     data.lvls.viewer > 0 ||
     data.lvls.fan > 0 ||
     data.lvls.vStand > 0 ||
@@ -6885,15 +7743,16 @@ function updateLiveStats() {
     data.lvls.drink > 0 ||
     data.lvls.attr > 0 ||
     data.lvls.adCampaign > 0;
+  const showRight = showAudience || critStats.specialChance > 0;
 
   if (topBoxRight) {
     topBoxRight.style.display = showRight ? "block" : "none";
   }
 
-  if (rowTopPeople) rowTopPeople.style.display = showRight ? "block" : "none";
-  if (rowTopIncome) rowTopIncome.style.display = showRight ? "block" : "none";
+  if (rowTopPeople) rowTopPeople.style.display = showAudience ? "block" : "none";
+  if (rowTopIncome) rowTopIncome.style.display = showAudience ? "block" : "none";
   if (rowTopSpecialCrit) {
-    const show = (data.lvls.specialCrit || 0) > 0;
+    const show = critStats.specialChance > 0;
 
     rowTopSpecialCrit.style.display = show ? "block" : "none";
   }
@@ -6946,6 +7805,7 @@ function initAdminControls() {
       data.xp = 9999999;
       data.coins = 9999999;
       data.gems = 9999999;
+      recordWizardGemReceipt(9999999);
 
       if (data.competition?.unlocked) {
         data.competition.unlocked.spain = true;
@@ -6957,6 +7817,8 @@ function initAdminControls() {
         data.competition.unlocked.italy = true;
         data.competition.unlocked.cameroon = true;
         data.competition.unlocked.france = true;
+        data.competition.unlocked.space = true;
+        data.competition.unlocked.unknown = true;
       }
 
       updateUI();
@@ -7069,6 +7931,7 @@ function closeCompetitionSummary() {
   updateUI();
 
   openCompetitionMenu();
+  maybeShowWizardWelcome();
 }
 
 function applyCompetitionVisuals() {
@@ -7122,6 +7985,8 @@ function initUIRefactorBindings() {
   initCustomizationControls();
   initAdminControls();
   initMainButtons();
+  initFootballSchoolMenu();
+  initHydrometcenterMenu();
   initGameClickTargets();
 }
 

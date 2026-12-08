@@ -3,20 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <title>Football Journey</title>
-    <link rel="stylesheet" href="css/game.css" />
+    <link rel="stylesheet" href="css/game.css?v=goat-power-1" />
+    <link rel="stylesheet" href="css/wizard.css?v=story-lessons-1" />
+    <link rel="stylesheet" href="css/competition-space.css?v=3" />
+    <link rel="stylesheet" href="css/rebirth.css?v=reborn-fade-4" />
+    <link rel="stylesheet" href="css/almanac.css?v=discovery-reborn-1" />
+    <link rel="stylesheet" href="css/player-movement.css?v=5" />
   </head>
   <body>
     <div id="boot-screen" class="boot-screen active">
       <div class="boot-content">
         <h1 class="boot-title">FOOTBALL JOURNEY</h1>
         <img src="match/logo.png" class="boot-logo" />
-        <button id="boot-start-btn" class="boot-start-btn start-match-btn">
-          НАЧАТЬ
-        </button>
-
-        <button id="boot-load-btn" class="boot-load-btn start-match-btn">
-          ЗАГРУЗИТЬ
-        </button>
+        <div class="boot-buttons">
+          <button id="boot-start-btn" class="boot-start-btn start-match-btn">НАЧАТЬ ИГРАТЬ</button>
+          <button id="boot-load-btn" class="boot-load-btn start-match-btn" style="display: none">ЗАГРУЗИТЬ</button>
+          <button id="boot-settings-btn" class="start-match-btn">НАСТРОЙКИ</button>
+        </div>
       </div>
     </div>
     <div id="custom-screen" class="screen active">
@@ -283,6 +286,7 @@
           <b id="comp-clear-gems">0</b>
         </div>
 
+        <p id="competition-amulet-bonuses" hidden></p>
         <button id="close-competition-summary-btn" class="menu-btn">
           В МЕНЮ
         </button>
@@ -364,6 +368,8 @@
   <span>🎯 Удар на технику</span>
   <span id="res-xp-technique">0</span>
 </div>
+<div class="summary-row" id="row-res-finishing-xp" style="display: none"><span>🔨 Завершение</span><span id="res-xp-finishing">0</span></div>
+<div class="summary-row" id="row-res-amulet-professional" style="display: none"><span>Амулет профессионала</span><span id="res-xp-amulet-professional">0</span></div>
             <div class="summary-row" id="row-res-shock-xp" style="display: none">
   <span>💥 Взрывная волна</span>
   <span id="res-xp-shock">0</span>
@@ -449,6 +455,7 @@
               <span>🔝 Новый рекорд</span>
               <span id="res-coin-record">0</span>
             </div>
+            <div class="summary-row" id="row-res-amulet-wealth" style="display: none"><span>Амулет богатства</span><span id="res-coin-amulet-wealth">0</span></div>
             <div
               class="summary-row"
               id="row-res-tele-coin"
@@ -719,6 +726,12 @@
         <div id="tree"></div>
       </div>
       <div class="player-card-floating">
+        <div class="player-menu-tools">
+          <button id="open-almanac-btn" class="player-tool-button" type="button" title="Альманах откроется после первого обычного матча" aria-label="Открыть Альманах" hidden disabled>📖</button>
+          <button id="open-inventory-btn" class="player-tool-button" type="button" title="Инвентарь" aria-label="Открыть инвентарь" hidden>🎒</button>
+          <button id="save-game-btn" class="player-tool-button" type="button" title="Сохранить игру" aria-label="Сохранить игру">💾</button>
+          <button id="menu-settings-btn" class="player-tool-button" type="button" title="Настройки" aria-label="Открыть настройки">⚙️</button>
+        </div>
         <div class="player-card" id="menu-player-card">
           <div class="player-card-top-left">
             <div class="player-card-ovr" id="card-ovr">1</div>
@@ -754,11 +767,11 @@
             </div>
             <div class="player-stat-row">
               <span>Реакция</span>
-              <b id="card-stat-reaction">0.75с</b>
+              <b id="card-stat-reaction">—</b>
             </div>
             <div class="player-stat-row">
               <span>Ос.реакция</span>
-              <b id="card-stat-special-reaction">0.75с</b>
+              <b id="card-stat-special-reaction">—</b>
             </div>
             <div class="player-stat-row">
               <span>Рефлексы</span>
@@ -767,10 +780,7 @@
           </div>
         </div>
         <div class="save-game-wrap">
-          <button id="save-game-btn" class="start-match-btn save-game-btn">
-            СОХРАНИТЬ
-          </button>
-
+          <button id="open-football-school-btn" class="start-match-btn school-menu-btn" style="display: none">ФУТБОЛЬНАЯ ШКОЛА</button>
           <button
             id="open-jewelry-btn"
             class="start-match-btn jewelry-menu-btn"
@@ -787,7 +797,7 @@
             class="start-match-btn prestige-menu-btn"
             style="display: none"
           >
-            💎 ПРЕСТИЖ
+            💎 ПЕРЕРОЖДЕНИЕ
           </button>
           <button id="start-match-btn" class="start-match-btn">
             НАЧАТЬ МАТЧ
@@ -810,7 +820,7 @@
             ПАРТНЕРЫ: <b id="top-stat-team">0</b>
           </div>
           <div class="top-stat-line" id="row-top-ball-life">
-            ЖИЗНЬ МЯЧА: <b id="top-stat-ball-life">0.75с</b>
+            ЖИЗНЬ МЯЧА: <b id="top-stat-ball-life">—</b>
           </div>
         </div>
         <div class="top-stat-box" id="top-box-middle" style="display: none">
@@ -825,7 +835,7 @@
             id="row-top-special-life"
             style="display: none"
           >
-            ОСОБЫЙ МЯЧ: <b id="top-stat-special-life">0.75с</b>
+            ОСОБЫЙ МЯЧ: <b id="top-stat-special-life">—</b>
           </div>
         </div>
 
@@ -871,6 +881,7 @@
             <div class="competition-card-score">
               🔹 <span id="competition-enemy-score">0</span>
             </div>
+            <div id="competition-goat-power" hidden>След. удар: <span id="competition-goat-power-value">1</span></div>
           </div>
         </div>
       </div>
@@ -878,6 +889,8 @@
     <div id="competition-player-card-clone-wrap"></div>
     <div id="competition-enemy-card-wrap"></div>
     <div id="game-screen" class="screen">
+      <img class="field-stand field-stand-left" src="match/stand.png" alt="" aria-hidden="true" draggable="false" hidden />
+      <img class="field-stand field-stand-right" src="match/fan_stand.png" alt="" aria-hidden="true" draggable="false" hidden />
       <div id="viewers-container"></div>
       <div id="kiosk-drinks" class="kiosk-item">
         <img src="match/drinks_kiosk.png" alt="Drinks" />
@@ -974,20 +987,21 @@
       <div id="ice-prison-overlay" style="display: none"></div>
     </div>
 
-    <div id="prestige-screen" class="screen">
+    <dialog id="prestige-screen" aria-label="Навыки перерождения">
       <div class="prestige-wrap">
         <div class="prestige-top">
           <button id="close-prestige-btn" class="prestige-btn">← НАЗАД</button>
 
           <div class="prestige-gems-box">
-            ГЕМОВ ДОСТУПНО: <span id="prestige-gems">0</span>
+            КРИСТАЛЛОВ ДОСТУПНО: <span id="prestige-gems">0</span>
           </div>
 
           <button id="prestige-reset-btn" class="prestige-btn">
-            ПЕРЕРОДИТЬСЯ
+            К РИТУАЛУ
           </button>
         </div>
 
+        <p id="prestige-reset-notice" style="visibility: hidden">Первая покупка навыка запускает обязательный ритуал Перерождения.</p>
         <div class="prestige-tree">
           <div class="prestige-column prestige-column-player">
             <div
@@ -1021,11 +1035,66 @@
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
 
+    <dialog id="football-school-dialog" aria-labelledby="football-school-title">
+      <div class="school-header">
+        <h1 id="football-school-title">ФУТБОЛЬНАЯ ШКОЛА</h1>
+        <button type="button" id="close-football-school-btn">НАЗАД</button>
+      </div>
+      <p class="school-wallet">Текущий XP: <b id="football-school-xp">0</b></p>
+      <p class="school-notice">Прогресс школы сохраняется после перерождения. Все 9 навыков изучаются один раз. Используйте «СОХРАНИТЬ» в меню для записи прогресса.</p>
+      <div class="school-groups">
+        <section class="school-group school-bronze"><h2>BRONZE</h2><div id="school-bronze-skills"></div></section>
+        <section class="school-group school-silver"><h2>SILVER</h2><div id="school-silver-skills"></div></section>
+        <section class="school-group school-gold"><h2>GOLD</h2><div id="school-gold-skills"></div></section>
+      </div>
+    </dialog>
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <h1 id="settings-title">НАСТРОЙКИ</h1>
+      <div class="settings-tabs" aria-label="Раздел настроек">
+        <button type="button" class="start-match-btn" data-settings-panel="settings-audio-panel" aria-pressed="true" aria-controls="settings-audio-panel">Звук</button>
+        <button type="button" class="start-match-btn" data-settings-panel="settings-difficulty-panel" aria-pressed="false" aria-controls="settings-difficulty-panel">Сложность</button>
+      </div>
+      <section id="settings-audio-panel" aria-label="Звук">
+      <datalist id="volume-steps"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option><option value="5"></option><option value="6"></option><option value="7"></option><option value="8"></option><option value="9"></option><option value="10"></option></datalist>
+      <label>Общая громкость <output id="settings-master-value"></output><input id="settings-master" type="range" min="0" max="10" step="1" list="volume-steps" /><span class="volume-ticks" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></span></label>
+      <label>Музыка в меню <output id="settings-menuMusic-value"></output><input id="settings-menuMusic" type="range" min="0" max="10" step="1" list="volume-steps" /><span class="volume-ticks" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></span></label>
+      <label>Музыка в матче <output id="settings-matchMusic-value"></output><input id="settings-matchMusic" type="range" min="0" max="10" step="1" list="volume-steps" /><span class="volume-ticks" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></span></label>
+      <label>Звуки матча <output id="settings-sound-value"></output><input id="settings-sound" type="range" min="0" max="10" step="1" list="volume-steps" /><span class="volume-ticks" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></span></label>
+      <label class="settings-toggle"><input id="settings-music-enabled" type="checkbox" /> Музыка включена</label>
+      <label class="settings-toggle"><input id="settings-sound-enabled" type="checkbox" /> Звуки матча включены</label>
+      </section>
+      <section id="settings-difficulty-panel" class="settings-difficulty" aria-label="Сложность" hidden>
+        <div class="difficulty-options" role="group" aria-label="Выбор сложности" aria-describedby="difficulty-description">
+          <button type="button" class="start-match-btn" data-difficulty="easy" aria-pressed="false">Легко <span>1 секунда</span></button>
+          <button type="button" class="start-match-btn" data-difficulty="normal" aria-pressed="true">Нормально <span>0,75 секунды</span></button>
+          <button type="button" class="start-match-btn" data-difficulty="hard" aria-pressed="false">Сложно <span>0,5 секунды</span></button>
+        </div>
+        <p id="difficulty-description">Сложность определяет только базовое время жизни мяча. Чем оно меньше, тем быстрее мяч пропадает.</p>
+      </section>
+      <button id="close-settings-btn" class="start-match-btn" type="button">НАЗАД</button>
+    </dialog>
     <script></script>
-    <script src="js/game.js"></script>
-    <script src="js/competition.js"></script>
-    <script src="js/prestige.js"></script>
+    <script src="js/game.js?v=player-movement-1"></script>
+    <script src="js/player-movement.js?v=6"></script>
+    <script src="js/competition.js?v=space-stage-1"></script>
+    <script src="js/competition-space.js?v=3"></script>
+    <script src="js/prestige.js?v=space-stage-1"></script>
+    <script src="js/amulets-config.js?v=inventory-36-1"></script>
+    <script src="js/amulets.js?v=discovery-reborn-1"></script>
+    <script src="js/dialogue-config.js?v=discovery-reborn-1"></script>
+    <script src="js/wizard-story.js?v=discovery-reborn-1"></script>
+    <script src="js/hydrometcenter-story.js?v=1"></script>
+    <script src="js/wizard-rebirth.js?v=discovery-reborn-1"></script>
+    <script src="js/wizard-hex.js?v=individual-copies-1"></script>
+    <script src="js/wizard-essence.js?v=essence-ten-batch-1"></script>
+    <script src="js/wizard-smelting-ui.js?v=individual-copies-1"></script>
+    <script src="js/wizard-smelting.js?v=hex-1"></script>
+    <script src="js/inventory.js?v=individual-copies-1"></script>
+    <script src="js/amulet-tooltips.js?v=1"></script>
+    <script src="js/amulet-discovery.js?v=hex-1"></script>
+    <script src="js/menu-discoveries.js?v=1"></script>
+    <script src="js/almanac.js?v=space-stage-2"></script>
   </body>
 </html>

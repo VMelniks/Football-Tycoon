@@ -1,0 +1,74 @@
+/* Two fixed modal viewports: the basement never participates in tree layout. */
+#rebirth-scene-dialog { box-sizing: border-box; width: min(1240px,96vw); height: min(900px,94dvh); max-width: none; max-height: none; padding: 14px; border: 2px solid #7fa8c6; border-radius: 12px; background: #111d25; color: #e8f1f5; font: inherit; overflow: hidden; }
+#rebirth-scene-dialog[open] { display: grid; grid-template-rows: 58px minmax(0,1fr) 136px; gap: 12px; }
+#rebirth-scene-dialog::backdrop { background: #000c; }
+.rebirth-scene-header { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rebirth-scene-header h1 { margin: 0; margin-right: auto; font-size: clamp(.65rem,1.4vw,1.05rem); }
+.rebirth-scene-header p { margin: 0; font-size: .65rem; font-variant-numeric: tabular-nums; min-width: 110px; }
+#rebirth-scene-dialog button { font: inherit; color: #e8f1f5; cursor: pointer; }
+.rebirth-scene-header button, .rebirth-scene-actions button { padding: 10px 12px; font-size: .58rem !important; border: 1px solid #7a9aaa; border-radius: 6px; background: #28444b; box-shadow: 0 3px 0 #07141c; transition: background-color .15s,filter .15s; }
+.rebirth-scene-header button { min-width: 118px; }
+.rebirth-scene-header button:hover:not(:disabled), .rebirth-scene-actions button:hover:not(:disabled) { background: #375d66; }
+#rebirth-scene-dialog button:disabled { opacity: .48; cursor: not-allowed; }
+.rebirth-stage { min-width: 0; min-height: 0; display: grid; place-items: center; background: #080d13; border-radius: 8px; overflow: hidden; container-type: size; }
+#rebirth-room { position: relative; isolation: isolate; width: min(100cqw,calc(100cqh * 1.7758)); aspect-ratio: 1394 / 785; background: center / 100% 100% no-repeat; }
+.rebirth-actor { position: absolute; transform: translate(-50%,-100%); transform-origin: bottom center; z-index: 3; }
+#rebirth-scene-dialog button.rebirth-actor, #rebirth-scene-dialog button.rebirth-pedestal { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+#rebirth-scene-dialog button.rebirth-actor:hover, #rebirth-scene-dialog button.rebirth-pedestal:hover { background: transparent; }
+#rebirth-player { aspect-ratio: 160 / 250; }
+#rebirth-player .wizard-player-sprite { width: 100%; height: 100%; }
+#rebirth-wizard { width: auto; object-fit: contain; pointer-events: none; image-rendering: pixelated; z-index: 2; }
+#rebirth-dog { aspect-ratio: 342 / 272; }
+#rebirth-dog img { width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); image-rendering: pixelated; }
+#rebirth-dog.rebirth-dog-absent img { opacity: .16; filter: grayscale(1); }
+.rebirth-pedestal { position: absolute; top: 63%; width: 24%; height: 26%; z-index: 2; }
+.rebirth-pedestal-player { left: 3%; }
+.rebirth-pedestal-dog { right: 3%; }
+.rebirth-actor[data-rebirth-skills]:hover { filter: drop-shadow(0 0 5px #80c4ee80); }
+#rebirth-scene-dialog [data-rebirth-skills]:focus-visible { outline: 2px solid #8cc9ef; outline-offset: 3px; }
+.rebirth-scene-footer { display: grid; grid-template-columns: minmax(0,1fr) 260px; gap: 16px; min-height: 0; }
+.rebirth-scene-details { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; font-size: .53rem; line-height: 1.9; }
+.rebirth-scene-details p { margin: 0 0 8px; }
+#rebirth-scene-warning { color: #f0d48b; min-height: 44px; }
+.rebirth-scene-actions { display: grid; grid-template-rows: repeat(2,minmax(0,1fr)); gap: 10px; }
+
+#prestige-screen { inset: 0; margin: auto; box-sizing: border-box; width: min(1160px,96vw); height: min(850px,94dvh); max-width: none; max-height: none; padding: 14px; border: 2px solid #9b79bd; border-radius: 12px; overflow: hidden; background: #140c22f5; color: #fff; font: inherit; }
+#prestige-screen[open] { display: block; }
+#prestige-screen::backdrop { background: #020409b8; }
+#prestige-screen .prestige-wrap { height: 100%; padding: 0; display: grid; grid-template-rows: 54px 58px minmax(0,1fr); gap: 10px; }
+#prestige-screen .prestige-top { height: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#prestige-screen .prestige-btn, #prestige-screen .prestige-gems-box { position: static; transform: none; margin: 0; font-size: .6rem; }
+#prestige-screen .prestige-btn { min-width: 110px; padding: 10px 12px; }
+#prestige-screen .prestige-gems-box { min-width: 0; height: auto; min-height: 40px; padding: 0 10px; }
+#prestige-screen #prestige-reset-notice { height: 58px; padding: 4px; font-size: .56rem; }
+#prestige-screen .prestige-tree { width: 100%; height: auto; min-height: 0; margin: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 26px; align-content: start; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: 4px; box-sizing: border-box; }
+#prestige-screen .prestige-tree::before, #prestige-screen .prestige-tree::after { display: none; }
+#prestige-screen .prestige-column { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; align-content: start; }
+#prestige-screen .prestige-avatar { position: static; grid-column: 1 / -1; justify-self: center; width: 80px; height: 80px; box-sizing: border-box; }
+#prestige-screen .prestige-node { position: relative; inset: auto; width: 100%; height: 116px; padding: 10px 5px 30px; }
+#prestige-screen .prestige-node-title { font-size: clamp(.48rem,.8vw,.65rem); line-height: 1.5; height: 70px; }
+#prestige-screen .prestige-node-bottom { font-size: .56rem; padding: 0 5px; }
+#prestige-screen #prestige-superReaction, #prestige-screen #prestige-hemisphere,
+#prestige-screen #prestige-searchDog, #prestige-screen #prestige-midasDog { left: calc(50% + var(--prestige-half-gap,6px)); }
+#prestige-screen #prestige-speedDemon, #prestige-screen #prestige-madDog { grid-column: 2; grid-row: 4; width: 100%; }
+@media (max-width: 680px) {
+  #rebirth-scene-dialog { padding: 10px; }
+  #rebirth-scene-dialog[open] { grid-template-rows: 90px minmax(0,1fr) 198px; gap: 8px; }
+  .rebirth-scene-header { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+  .rebirth-scene-header h1 { margin: 0; }
+  .rebirth-scene-header p { text-align: right; min-width: 0; }
+  .rebirth-scene-header button { min-width: 0; }
+  .rebirth-scene-footer { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) 86px; gap: 8px; }
+  .rebirth-scene-actions { gap: 6px; }
+  .rebirth-scene-details { font-size: .48rem; }
+  #prestige-screen { padding: 10px; }
+  #prestige-screen .prestige-wrap { grid-template-rows: 84px 74px minmax(0,1fr); gap: 8px; }
+  #prestige-screen .prestige-top { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+  #prestige-screen .prestige-gems-box { grid-column: 1 / -1; grid-row: 1; font-size: .5rem; }
+  #prestige-screen #prestige-reset-notice { height: 74px; font-size: .49rem; }
+  #prestige-screen .prestige-tree { grid-template-columns: minmax(0,1fr); gap: 22px; }
+  #prestige-screen .prestige-column { gap: 8px; --prestige-half-gap: 4px; }
+}
+
+/* Disabling scene controls must not dim actors before the ritual fade. */
+#rebirth-scene-dialog .rebirth-actor:disabled { opacity: 1; cursor: default; }
