@@ -128,3 +128,14 @@ test('Mario header stays centered below ball and previous side never creates an 
  const r=fixture();for(const from of [100,900])assert.equal(r(`getPlayerStrikePlacement(${from},600,1200,64,'jump-header',-1).x`),600);
  assert.equal(r('getPlayerStrikePlacement(600,600,1200,64,"jump-header",-1).facing'),-1);
 });
+
+test('ice prison blocks actual hit handler before movement or XP in both match modes',()=>{
+ const source=fs.readFileSync('js/game.js','utf8');
+ const handler=source.slice(source.indexOf('function handleKick(event)'),source.indexOf('function showEl('));
+ for(const mode of ['normal','competition']) {
+  const calls=[];const c=vm.createContext({currentMode:mode,icePrisonActive:true,sClick:42,
+   spawnFloatingText:(...args)=>calls.push(args),showPlayerBallMovement:()=>{throw Error('frozen player moved')}});
+  vm.runInContext(handler,c);vm.runInContext('handleKick({clientX:10,clientY:20})',c);
+  assert.equal(c.sClick,42);assert.equal(calls.length,1);assert.equal(calls[0][0],'FROZEN!');
+ }
+});

@@ -425,6 +425,10 @@ function activateIcePrison(enemy) {
   if (ice) {
     ice.style.display = "block";
     ice.onclick = hitIcePrison;
+    if(typeof syncPlayerIcePrison === "function") {
+      try { syncPlayerIcePrison(); }
+      catch(error) { console.warn("Ice prison visual failed",error); }
+    }
   }
 
   spawnFloatingText(

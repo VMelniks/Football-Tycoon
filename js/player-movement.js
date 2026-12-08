@@ -19,9 +19,33 @@ const PLAYER_MOVEMENT = Object.freeze({
  jumpHeaderMs: 200, jumpPeakFraction: 0.32, jumpRise: 28,
  jumpCrownOffset: 180, jumpHeadNod: -4,
  trailCount: 4, trailLifetimeMs: 160, trailOpacity: 0.28,
- minTrailDistance: 24, maxTrails: 12,
+ minTrailDistance: 24, maxTrails: 12, iceFootPadding: 8,
 });
 let playerMovementState = null;
+let playerIcePositionBackup = null;
+function syncPlayerIcePrison() {
+ if(currentMode !== "competition") return;
+ const field=document.getElementById("game-screen"), ice=document.getElementById("ice-prison-overlay");
+ const player=field?.querySelector(".player-container:not(.field-footballer):not(.player-movement-trail)");
+ if(!field || !ice || !player) return;
+ const state=playerMovementState;
+ if(state) {
+  const top=getComputedStyle(player).top;
+  clearTimeout(state.timer); state.landing?.cancel(); state.landing=null;
+  clearPlayerStrike(state); player.style.top=top;
+ }
+ const bounds=field.getBoundingClientRect(), target=player.getBoundingClientRect();
+ if(!bounds.width || !bounds.height) return;
+ if(!playerIcePositionBackup) playerIcePositionBackup={ice,left:ice.style.left,top:ice.style.top,bottom:ice.style.bottom};
+ ice.style.left=`${(target.left+target.width/2-bounds.left)*field.clientWidth/bounds.width-ice.offsetWidth/2}px`;
+ ice.style.top="auto";
+ ice.style.bottom=`${field.clientHeight-(target.bottom-bounds.top)*field.clientHeight/bounds.height-PLAYER_MOVEMENT.iceFootPadding}px`;
+}
+function restorePlayerIcePosition() {
+ if(!playerIcePositionBackup) return;
+ const {ice,left,top,bottom}=playerIcePositionBackup;
+ Object.assign(ice.style,{left,top,bottom});playerIcePositionBackup=null;
+}
 function getPlayerStrikePlacement(fromX, ballX, fieldWidth, halfWidth, strikeType, previousFacing = 1) {
  const cfg=PLAYER_MOVEMENT;
  const delta=ballX-fromX;
@@ -117,6 +141,7 @@ function animatePlayerFootKick(state, sequence, volley = false) {
  },duration);
 }
 function resetPlayerMovement() {
+ restorePlayerIcePosition();
  const state = playerMovementState;
  playerMovementState = null;
  if (state) {
@@ -128,7 +153,7 @@ function resetPlayerMovement() {
  document.querySelectorAll(".player-movement-trail").forEach(el => el.remove());
 }
 function showPlayerBallMovement(ball) {
- if (!PLAYER_MOVEMENT.enabled || currentMode !== "normal" || !ball ||
+ if (!PLAYER_MOVEMENT.enabled || (currentMode !== "normal" && currentMode !== "competition") || !ball ||
    (ball.id !== "ball" && !ball.classList.contains("extra-ball") && !isPlayerPiggyTarget(ball))) return;
  const field = document.getElementById("game-screen");
  if (!field?.classList.contains("active") || ball.style.display === "none") return;

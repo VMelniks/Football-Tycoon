@@ -21,11 +21,14 @@ function demoVolley(){clearInterval(footDemo);extra.style.top="52%";showPlayerBa
 function demoFoot(){clearInterval(footDemo);ball.style.top="66%";showPlayerBallMovement(ball);footDemo=setInterval(()=>showPlayerBallMovement(ball),200);setTimeout(()=>clearInterval(footDemo),5000);}
 function demo(){showPlayerBallMovement(ball);setTimeout(()=>showPlayerBallMovement(extra),350);}
 async function runChecks(){
- let lines=[],failed=0;const check=(v,s)=>{lines.push((v?'PASS ':'FAIL ')+s);if(!v)failed++;report.textContent=lines.join('\n')};
- for(const w of [1200,390]){
+ let lines=[],failed=0;const check=(v,s)=>{lines.push((v?'PASS ':'FAIL ')+currentMode+' '+s);if(!v)failed++;report.textContent=lines.join('\n')};
+ for(const mode of ["normal","competition"]) for(const w of [1200,390]){
+  currentMode=mode;field.classList.toggle("competition-mode",mode==="competition");
   resetPlayerMovement();ball.style.left='60%';ball.style.top='38%';extra.style.left='15%';width(w);await wait(30);let original=hero.style.cssText;
   const rect=field.getBoundingClientRect();showPlayerBallMovement(ball);
   check(hero.classList.contains('moving-field-player'),w+' main ball moves immediately');
+  const visualCenter=(hero.getBoundingClientRect().left+hero.getBoundingClientRect().width/2-field.getBoundingClientRect().left)/field.getBoundingClientRect().width*100;
+  check(Math.abs(visualCenter-parseFloat(hero.style.left))<0.2,w+' CSS does not pin moving player to old position');
   check(field.querySelectorAll('.player-movement-trail').length===4,w+' four silhouette parts cloned');
   check([...field.querySelectorAll('.player-movement-trail')].every(x=>getComputedStyle(x).pointerEvents==='none'&&x.querySelectorAll('.player-part').length===4),w+' trails retain appearance, clicks pass through');
   let first=hero.style.top;await wait(280);check(parseFloat(hero.style.top)>parseFloat(first),w+' player lands below contact');
@@ -48,7 +51,7 @@ async function runChecks(){
   ball.style.top='38%';await wait(280);
   check(!hero.querySelector('.player-kick-leg')&&!hero.querySelector('.player-strike-upper'),w+' completed kick leaves no extra parts');
   resetPlayerMovement();check(hero.style.cssText===original,w+' reset restores original pose');
-  currentMode='competition';showPlayerBallMovement(ball);check(!hero.classList.contains('moving-field-player'),w+' Competition excluded');currentMode='normal';
+  currentMode='menu';showPlayerBallMovement(ball);check(!hero.classList.contains('moving-field-player'),w+' non-match mode excluded');currentMode=mode;
   const pig=document.createElement('img');pig.id='piggy';pig.src='match/ball.png';
   Object.assign(pig.style,{position:'absolute',left:'70%',top:'45%',width:'100px',height:'100px',display:'block'});field.appendChild(pig);
   showPlayerBallMovement(pig);check(hero.dataset.strikeType==='volley',w+' piggy uses its own row and moves player');
@@ -82,9 +85,18 @@ async function runChecks(){
   ball.style.left='60%';ball.style.top='24%';showPlayerBallMovement(ball);
   const targetRect=ball.getBoundingClientRect(),fieldRect=field.getBoundingClientRect();
   check(Math.abs(parseFloat(hero.style.left)-(targetRect.left+targetRect.width/2-fieldRect.left)/fieldRect.width*100)<0.1,w+' Mario stays centered after switching sides');
+  if(mode==='competition') {
+   const ice=document.createElement('div');ice.id='ice-prison-overlay';ice.style.display='block';field.appendChild(ice);
+   const beforeTop=parseFloat(getComputedStyle(hero).top);syncPlayerIcePrison();
+   check(playerMovementState.landing===null&&Math.abs(parseFloat(getComputedStyle(hero).top)-beforeTop)<0.2,w+' freeze stops landing without moving player');
+   const ir=ice.getBoundingClientRect(),hr=hero.getBoundingClientRect();
+   check(Math.abs((ir.left+ir.width/2)-(hr.left+hr.width/2))<2,w+' ice surrounds current player position');
+   resetPlayerMovement();check(ice.style.left===''&&ice.style.top===''&&ice.style.bottom==='',w+' reset restores original ice position');
+   ice.remove();
+  }
   resetPlayerMovement();hero.style.cssText=original;ball.style.top='38%';
  }
- width(Math.min(1200,innerWidth-32));report.textContent+='\n'+(failed?'FAILED '+failed:'ALL '+lines.length+' CHECKS PASSED');
+ currentMode='normal';field.classList.remove('competition-mode');width(Math.min(1200,innerWidth-32));report.textContent+='\n'+(failed?'FAILED '+failed:'ALL '+lines.length+' CHECKS PASSED');
 }
 runChecks();
 </script>

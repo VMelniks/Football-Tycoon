@@ -1480,7 +1480,7 @@ body {
   transform: translate(-50%, -50%);
 }
 
-#game-screen.competition-mode .player-container {
+#game-screen.competition-mode .player-container:not(.moving-field-player) {
   left: 28% !important;
   top: 67% !important;
   transform: translate(-50%, -50%) scale(0.8) !important;
